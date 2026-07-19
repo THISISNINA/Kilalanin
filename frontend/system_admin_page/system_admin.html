@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kilalanin — System Admin Console</title>
+  <link rel="stylesheet" href="system_admin.css?v=20260719b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Access is gated in JS: any non–System-Admin is redirected before render. -->
+  <div class="sa-shell" id="sa-shell" hidden>
+
+    <header class="sa-topbar">
+      <div class="sa-brand">
+        <svg class="sa-brand__mark" viewBox="0 0 40 32" aria-hidden="true">
+          <rect width="40" height="32" rx="3" fill="#1a1a6e"/>
+          <polygon points="16,6 4,16 16,26" fill="white"/>
+          <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
+        </svg>
+        <div>
+          <span class="sa-brand__name">KILALANIN</span>
+          <span class="sa-brand__tag">System Admin Console</span>
+        </div>
+      </div>
+      <div class="sa-topbar__right">
+        <span class="sa-chip sa-chip--role">SUPER ADMIN</span>
+        <span class="sa-user" id="sa-user">—</span>
+        <button class="sa-btn sa-btn--ghost" id="sa-logout">Sign out</button>
+      </div>
+    </header>
+
+    <main class="sa-main">
+      <div class="sa-intro">
+        <h1>Platform control plane</h1>
+        <p>Metadata only — no client screening data is ever shown here, keeping the super-admin surface GDPR &amp; AML privacy-compliant.</p>
+      </div>
+
+      <!-- ── Platform analytics ── -->
+      <section class="sa-metrics" id="sa-metrics" aria-label="Platform analytics">
+        <!-- metric tiles injected -->
+      </section>
+
+      <!-- ── Ingestion feed health ── -->
+      <section class="sa-panel">
+        <div class="sa-panel__head">
+          <h2>Ingestion feed health</h2>
+          <span class="sa-count" id="sa-feed-count">—</span>
+        </div>
+        <div class="sa-table-wrap">
+          <table class="sa-table" id="sa-feed-table">
+            <thead>
+              <tr><th>Source</th><th>Status</th><th>Records</th><th>Last run</th></tr>
+            </thead>
+            <tbody id="sa-feed-body">
+              <tr><td colspan="4" class="sa-empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ── Incoming access requests ── -->
+      <section class="sa-panel">
+        <div class="sa-panel__head">
+          <h2>Company access requests</h2>
+          <span class="sa-count" id="sa-req-count">0 pending</span>
+        </div>
+        <div class="sa-table-wrap">
+          <table class="sa-table" id="sa-req-table">
+            <thead>
+              <tr><th>Company</th><th>Contact email</th><th>Requested code</th><th>Submitted</th><th>Status</th><th class="sa-actions-col">Action</th></tr>
+            </thead>
+            <tbody id="sa-req-body">
+              <tr><td colspan="6" class="sa-empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ── Tenant management ── -->
+      <section class="sa-panel">
+        <div class="sa-panel__head">
+          <h2>Tenant management</h2>
+          <span class="sa-count" id="sa-co-count">0 companies</span>
+        </div>
+        <div class="sa-table-wrap">
+          <table class="sa-table" id="sa-co-table">
+            <thead>
+              <tr><th>Company</th><th>Company ID</th><th>Join code</th><th>Active users</th><th>Status</th><th class="sa-actions-col">Action</th></tr>
+            </thead>
+            <tbody id="sa-co-body">
+              <tr><td colspan="6" class="sa-empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ── Provisioning result modal ── -->
+  <div class="sa-modal" id="sa-modal" hidden>
+    <div class="sa-modal__backdrop" data-close></div>
+    <div class="sa-modal__card" role="dialog" aria-modal="true" aria-labelledby="sa-modal-title">
+      <h3 id="sa-modal-title">Tenant provisioned</h3>
+      <div id="sa-modal-body"></div>
+      <div class="sa-modal__actions">
+        <button class="sa-btn sa-btn--primary" data-close>Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sa-toast" id="sa-toast" role="alert" aria-live="assertive"></div>
+
+  <script src="../shared/api-client.js?v=20260719d"></script>
+  <script src="system_admin.js?v=20260719d"></script>
+</body>
+</html>

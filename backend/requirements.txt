@@ -1,0 +1,17 @@
+# Kilalanin screening backend
+# Core matching/risk/ledger/crypto-fallback run on the standard library alone.
+# These deps power the HTTP layer, encryption-at-rest, PDF and Claude AI.
+
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic[email]>=2.7
+openai>=1.40           # OpenAI-compatible client for the local Ollama engine (llama3.1)
+anthropic>=0.40        # optional secondary AI engine (compliance narratives + classification)
+cryptography>=42.0     # AES-256-GCM field encryption at rest
+reportlab>=4.0         # regulator-ready PDF reports
+python-multipart>=0.0.9  # multipart file uploads (batch spreadsheet upload)
+openpyxl>=3.1          # native .xlsx batch parsing
+xlrd>=2.0              # legacy .xls batch parsing
+
+# Optional — only needed when REDIS_URL is set (horizontal-scale job store):
+# redis>=5.0

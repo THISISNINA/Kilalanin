@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kilalanin — Compliance Dashboard</title>
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__dot"></span> Kilalanin
+        <span class="brand__sub">Compliance Dashboard</span>
+      </div>
+      <div class="topbar__right">
+        <a class="btn btn--ghost btn--sm" href="../screening/index.html">Screening workspace</a>
+        <span id="whoami" class="whoami"></span>
+        <button id="logoutBtn" class="btn btn--ghost btn--sm">Log out</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="dash-head">
+        <h1>Management overview</h1>
+        <div class="segmented" id="periodFilter" role="tablist">
+          <button data-period="day">Day</button>
+          <button data-period="month" class="active">Month</button>
+          <button data-period="year">Year</button>
+          <button data-period="all">All-time</button>
+        </div>
+      </div>
+
+      <div id="kpiError" class="error-box is-hidden"></div>
+
+      <!-- KPI cards -->
+      <section class="kpi-grid">
+        <article class="kpi">
+          <div class="kpi__lbl">Total screenings</div>
+          <div class="kpi__num" id="kpiTotal">—</div>
+          <div class="kpi__sub" id="kpiTotalSub">individual · corporate · batch</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi__lbl">Alert generation rate</div>
+          <div class="kpi__num" id="kpiRate">—</div>
+          <div class="kpi__sub" id="kpiRateSub">of all screenings triggered a match</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi__lbl">False positives closed</div>
+          <div class="kpi__num" id="kpiFP">—</div>
+          <div class="kpi__sub">cleared by analysts</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi__lbl">True matches escalated</div>
+          <div class="kpi__num" id="kpiEsc">—</div>
+          <div class="kpi__sub" id="kpiEscSub">routed to Compliance Officer</div>
+        </article>
+      </section>
+
+      <div class="row2">
+        <!-- Risk distribution -->
+        <section class="card">
+          <h2 class="card__title">Risk distribution</h2>
+          <div id="riskBars" class="riskbars"><p class="muted">Loading…</p></div>
+        </section>
+
+        <!-- System health -->
+        <section class="card">
+          <h2 class="card__title">System health</h2>
+          <div class="health">
+            <div class="health__row">
+              <span>Last successful sync</span>
+              <strong id="hSync">—</strong>
+            </div>
+            <div class="health__row">
+              <span>Local entity cache</span>
+              <strong id="hCache">—</strong>
+            </div>
+            <div class="health__pill" id="hPill">checking…</div>
+          </div>
+          <h3 class="section-title">Source sync status</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Source</th><th>Status</th><th>Records</th><th>Last run</th></tr></thead>
+              <tbody id="sourceRows"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="../shared/api-client.js"></script>
+    <script src="dashboard.js"></script>
+  </body>
+</html>

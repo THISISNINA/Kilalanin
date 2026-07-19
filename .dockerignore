@@ -1,0 +1,13 @@
+# Keep the image lean and secret-free
+.git/
+.venv/
+**/.venv/
+**/__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+backend/data/
+**/.env
+.DS_Store
+run.sh

@@ -1,0 +1,41 @@
+# ── Secrets & local configuration ──────────────────────────────────────────
+# Real environment files must NEVER be committed. The template that documents
+# every variable (with no real values) is backend/.env.example — keep that.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# ── Databases (screening cases, audit ledger, PII) ─────────────────────────
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ── Local data: staging cache + dated raw watchlist snapshots ───────────────
+backend/data/
+
+# ── Python ──────────────────────────────────────────────────────────────────
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Node / build output (none today; guards future tooling) ─────────────────
+node_modules/
+dist/
+build/
+
+# ── OS / editor noise ────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

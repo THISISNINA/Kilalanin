@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Screening – Corporate | Kilalanin</title>
+    <link rel="stylesheet" href="screening_entity.css" />
+  </head>
+  <body>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">
+          <span class="brand-icon">KN</span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Kilalanin</span>
+          <span class="brand-sub">SCREENING TOOL</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group">
+          <p class="nav-label">SCREENING</p>
+          <a href="#" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <rect
+                x="2"
+                y="2"
+                width="7"
+                height="7"
+                rx="1"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <rect
+                x="11"
+                y="2"
+                width="7"
+                height="7"
+                rx="1"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <rect
+                x="2"
+                y="11"
+                width="7"
+                height="7"
+                rx="1"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <rect
+                x="11"
+                y="11"
+                width="7"
+                height="7"
+                rx="1"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+            Dashboard
+          </a>
+          <a href="#" class="nav-item active">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M10 2l6 2.5v4.7c0 4-2.5 6.6-6 8.3-3.5-1.7-6-4.3-6-8.3V4.5L10 2z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+            New Screening
+          </a>
+        </div>
+
+        <div class="nav-group">
+          <p class="nav-label">MANAGE</p>
+          <a href="#" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M3 5h14M3 10h14M3 15h8"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            Case Manager
+            <span class="badge">4</span>
+          </a>
+          <a href="#" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <circle
+                cx="9"
+                cy="9"
+                r="5.5"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M16 16l-3-3"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            Search History
+          </a>
+          <a href="#" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M10 3v14M3 10h14"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            Risk Analysis
+          </a>
+        </div>
+
+        <div class="nav-group">
+          <p class="nav-label">SYSTEM</p>
+          <a href="#" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <circle
+                cx="10"
+                cy="10"
+                r="3"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M10 2v2M10 16v2M2 10h2M16 10h2M4.22 4.22l1.42 1.42M14.36 14.36l1.42 1.42M4.22 15.78l1.42-1.42M14.36 5.64l1.42-1.42"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            Setting
+          </a>
+          <a href="#" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
+              <circle
+                cx="10"
+                cy="10"
+                r="7"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M10 9v5M10 7v.5"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            Support
+          </a>
+        </div>
+      </nav>
+
+      <div class="sidebar-user">
+        <div class="user-avatar">NN</div>
+        <div class="user-info">
+          <span class="user-name">Nina Nailon</span>
+          <span class="user-role">Compliance Analyst</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+          <h1 class="page-title">Screening – Corporate</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn-icon" aria-label="Notifications">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path
+                d="M10 2a6 6 0 0 1 6 6c0 3.5 1.5 5 1.5 5h-15S4 11.5 4 8a6 6 0 0 1 6-6zM8.5 17a1.5 1.5 0 0 0 3 0"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button class="btn-secondary" id="refreshBtn">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path
+                d="M4 10a6 6 0 1 0 1.2-3.6"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+              <path
+                d="M4 6v4h4"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Refresh</span>
+          </button>
+          <button class="btn-primary" id="newScreenBtn">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path
+                d="M10 4v12M4 10h12"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+            New Screen
+          </button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="content-header">
+          <span class="breadcrumb">New Screening</span>
+          <span class="breadcrumb-sep">/</span>
+          <span class="breadcrumb-sep">Entity</span>
+          <span class="breadcrumb-sep">/</span>
+          <span class="breadcrumb-current">Corporate</span>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <a
+            href="screening_individual.html"
+            class="tab"
+            role="tab"
+            data-tab="individual"
+            >Individual</a
+          >
+          <button class="tab active" role="tab" data-tab="entity">
+            Entity / Corporate
+          </button>
+          <button class="tab" role="tab" data-tab="batch">Batch Upload</button>
+        </div>
+
+        <form class="screening-form" id="screeningForm" novalidate>
+          <section class="form-section">
+            <div class="section-header">
+              <svg class="section-icon" viewBox="0 0 20 20" fill="none">
+                <rect
+                  x="3"
+                  y="3"
+                  width="9"
+                  height="14"
+                  rx="1"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="M12 8h4v9h-4"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+                <circle cx="6" cy="6.5" r="0.5" fill="currentColor" />
+                <circle cx="9" cy="6.5" r="0.5" fill="currentColor" />
+                <circle cx="6" cy="9.5" r="0.5" fill="currentColor" />
+                <circle cx="9" cy="9.5" r="0.5" fill="currentColor" />
+              </svg>
+              <h2 class="section-title">Company Details</h2>
+              <span class="required-badge">Required</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field field--half">
+                <label class="label" for="inquiryRef"
+                  >Inquiry Reference / Client ID</label
+                >
+                <input
+                  class="input"
+                  type="text"
+                  id="inquiryRef"
+                  name="inquiryRef"
+                  placeholder="Enter unique inquiry or account ref"
+                />
+              </div>
+              <div class="field field--half">
+                <label class="label" for="batchId"
+                  >Batch ID / Reference Code</label
+                >
+                <input
+                  class="input"
+                  type="text"
+                  id="batchId"
+                  name="batchId"
+                  placeholder="Enter batch reference code"
+                />
+              </div>
+
+              <div class="field field--third">
+                <label class="label required-label" for="legalName"
+                  >Registered Legal Name</label
+                >
+                <input
+                  class="input"
+                  type="text"
+                  id="legalName"
+                  name="legalName"
+                  placeholder="Enter full registered entity name"
+                  required
+                />
+                <span class="error-msg" id="legalNameErr"
+                  >Registered legal name is required.</span
+                >
+              </div>
+              <div class="field field--third">
+                <label class="label required-label" for="registrationNo"
+                  >Registration No.</label
+                >
+                <input
+                  class="input"
+                  type="text"
+                  id="registrationNo"
+                  name="registrationNo"
+                  placeholder="e.g. EIN or CRN"
+                  required
+                />
+                <span class="error-msg" id="registrationNoErr"
+                  >Registration number is required.</span
+                >
+              </div>
+              <div class="field field--third">
+                <label class="label" for="entityType">Legal Entity Type</label>
+                <div class="select-wrap">
+                  <select
+                    class="input select"
+                    id="entityType"
+                    name="entityType"
+                  >
+                    <option value="">Select type (e.g. LLC)</option>
+                    <option>LLC</option>
+                    <option>Corporation</option>
+                    <option>Partnership</option>
+                    <option>Sole Proprietorship</option>
+                    <option>Trust</option>
+                    <option>Foundation</option>
+                    <option>Non-Profit</option>
+                    <option>Other</option>
+                  </select>
+                  <svg class="select-chevron" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="M4 6l4 4 4-4"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-header">
+              <svg class="section-icon" viewBox="0 0 20 20" fill="none">
+                <path
+                  d="M3 5h14M3 10h10M3 15h6"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M16 13l2 2-2 2"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <h2 class="section-title">Operating Context</h2>
+            </div>
+
+            <div class="form-grid">
+              <div class="field field--half">
+                <label class="label" for="tradingName">Trading Name</label>
+                <input
+                  class="input"
+                  type="text"
+                  id="tradingName"
+                  name="tradingName"
+                  placeholder="Doing Business As (Optional)"
+                />
+              </div>
+              <div class="field field--half">
+                <label class="label" for="lei"
+                  >Legal Entity Identifier (LEI)</label
+                >
+                <input
+                  class="input"
+                  type="text"
+                  id="lei"
+                  name="lei"
+                  placeholder="20-character identifier code (Optional)"
+                />
+              </div>
+
+              <div class="field field--third">
+                <label class="label" for="countryIncorporation"
+                  >Country of Incorporation</label
+                >
+                <div class="select-wrap">
+                  <select
+                    class="input select country-select"
+                    id="countryIncorporation"
+                    name="countryIncorporation"
+                  >
+                    <option value="">Select country</option>
+                  </select>
+                  <svg class="select-chevron" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="M4 6l4 4 4-4"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <div class="field field--third">
+                <label class="label" for="cityRegion">City / Region</label>
+                <input
+                  class="input"
+                  type="text"
+                  id="cityRegion"
+                  name="cityRegion"
+                  placeholder="Enter city or state region"
+                />
+              </div>
+              <div class="field field--third">
+                <label class="label" for="postalCode">Postal / Zip Code</label>
+                <input
+                  class="input"
+                  type="text"
+                  id="postalCode"
+                  name="postalCode"
+                  placeholder="e.g. 10001"
+                />
+              </div>
+
+              <div class="field field--half">
+                <label class="label" for="hqAddress">HQ Street Address</label>
+                <input
+                  class="input"
+                  type="text"
+                  id="hqAddress"
+                  name="hqAddress"
+                  placeholder="Street, building details"
+                />
+              </div>
+              <div class="field field--half">
+                <label class="label" for="websiteUrl">Website URL</label>
+                <input
+                  class="input"
+                  type="text"
+                  id="websiteUrl"
+                  name="websiteUrl"
+                  placeholder="e.g. www.company.com"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-header">
+              <svg class="section-icon" viewBox="0 0 20 20" fill="none">
+                <path
+                  d="M4 4h12v2H4V4zm0 5h12v2H4V9zm0 5h12v2H4v-2z"
+                  fill="currentColor"
+                />
+                <rect
+                  x="3"
+                  y="3"
+                  width="14"
+                  height="14"
+                  rx="2"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+              </svg>
+              <h2 class="section-title">Screening Configuration</h2>
+            </div>
+
+            <div class="config-grid">
+              <div class="config-block">
+                <p class="config-label">Watchlist Sources</p>
+                <div class="watchlist-tags" id="watchlistTags">
+                  <button
+                    type="button"
+                    class="tag tag--active"
+                    data-source="OFAC SDN"
+                  >
+                    OFAC SDN
+                  </button>
+                  <button
+                    type="button"
+                    class="tag tag--active"
+                    data-source="EU Sanctions"
+                  >
+                    EU Sanctions
+                  </button>
+                  <button
+                    type="button"
+                    class="tag tag--active"
+                    data-source="UN Consolidated"
+                  >
+                    UN Consolidated
+                  </button>
+                  <button
+                    type="button"
+                    class="tag tag--active"
+                    data-source="UK HMT"
+                  >
+                    UK HMT
+                  </button>
+                  <button
+                    type="button"
+                    class="tag tag--active"
+                    data-source="UAE Local"
+                  >
+                    UAE Local
+                  </button>
+                  <button type="button" class="tag" data-source="PEP Lists">
+                    PEP Lists
+                  </button>
+                </div>
+              </div>
+
+              <div class="config-block">
+                <div class="threshold-header">
+                  <p class="config-label">Match Threshold</p>
+                  <span class="threshold-value" id="thresholdValue">80%</span>
+                </div>
+                <input
+                  type="range"
+                  class="slider"
+                  id="matchThreshold"
+                  name="matchThreshold"
+                  min="0"
+                  max="100"
+                  value="80"
+                />
+                <p class="threshold-hint">Higher = fewer false positives</p>
+              </div>
+            </div>
+          </section>
+
+          <div class="form-actions">
+            <button type="button" class="btn-ghost" id="clearFormBtn">
+              Clear Form
+            </button>
+            <button type="submit" class="btn-primary btn-run">
+              <svg viewBox="0 0 20 20" fill="none">
+                <circle
+                  cx="9"
+                  cy="9"
+                  r="5.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="M16 16l-3-3"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Run Screening
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+
+    <script src="screening_entity.js"></script>
+  </body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kilalanin — Screening Workspace</title>
+    <link rel="stylesheet" href="screening.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__dot"></span> Kilalanin
+        <span class="brand__sub">Screening Workspace</span>
+      </div>
+      <div class="topbar__right">
+        <span id="sysStatus" class="sys-pill" title="Backend status">connecting…</span>
+        <a class="btn btn--ghost btn--sm" href="../dashboard/index.html">Dashboard</a>
+        <span id="whoami" class="whoami"></span>
+        <button id="logoutBtn" class="btn btn--ghost btn--sm">Log out</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab tab--active" data-mode="individual" role="tab">Individual</button>
+      <button class="tab" data-mode="corporate" role="tab">Corporate</button>
+      <button class="tab" data-mode="batch" role="tab">Batch</button>
+    </nav>
+
+    <main class="workspace">
+      <!-- ───────────── INDIVIDUAL ───────────── -->
+      <section class="mode" id="mode-individual">
+        <div class="grid">
+          <form class="card form" id="individualForm" autocomplete="off">
+            <h2 class="card__title">Individual screening</h2>
+            <div class="field-row">
+              <label class="field">First name<input name="first_name" required /></label>
+              <label class="field">Last name<input name="last_name" required /></label>
+            </div>
+            <label class="field">Date of birth
+              <input name="dob" type="date" />
+            </label>
+            <div class="field-row">
+              <label class="field">Nationality<input name="nationality" placeholder="e.g. PH" /></label>
+              <label class="field">Residency country<input name="country_residence" placeholder="e.g. AE" /></label>
+            </div>
+            <label class="field">Passport / national ID<input name="passport_no" /></label>
+            <div class="slider">
+              <div class="slider__top"><span>Match threshold</span><output id="indThreshVal">80%</output></div>
+              <input type="range" id="indThresh" min="60" max="95" value="80" />
+              <div class="slider__scale"><span>0.60 loose</span><span>0.95 strict</span></div>
+            </div>
+            <button class="btn btn--primary" type="submit">Run screening</button>
+          </form>
+          <div class="card results" id="individualResults">
+            <p class="muted">Enter a subject and run a screening to see a side-by-side comparison.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── CORPORATE ───────────── -->
+      <section class="mode is-hidden" id="mode-corporate">
+        <div class="grid">
+          <form class="card form" id="corporateForm" autocomplete="off">
+            <h2 class="card__title">Corporate screening</h2>
+            <label class="field">Entity / company name<input name="full_name" required /></label>
+            <label class="field">Country of registration<input name="country_registration" placeholder="e.g. AE" /></label>
+            <label class="field">Registry code / Tax ID<input name="registry_code" /></label>
+            <label class="toggle">
+              <input type="checkbox" id="stripNoise" checked />
+              <span>Strip low-value words (Ltd, Inc, Co) before matching</span>
+            </label>
+            <div class="slider">
+              <div class="slider__top"><span>Match threshold</span><output id="corpThreshVal">75%</output></div>
+              <input type="range" id="corpThresh" min="60" max="95" value="75" />
+              <div class="slider__scale"><span>0.60 loose</span><span>0.95 strict</span></div>
+            </div>
+            <button class="btn btn--primary" type="submit">Run screening</button>
+          </form>
+          <div class="card results" id="corporateResults">
+            <p class="muted">Screen a business entity against sanctions & regulatory targets.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── BATCH ───────────── -->
+      <section class="mode is-hidden" id="mode-batch">
+        <div class="card">
+          <h2 class="card__title">Batch screening</h2>
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept=".csv,.json" hidden />
+            <div class="dropzone__inner">
+              <strong>Drop a CSV or JSON file here</strong>
+              <span class="muted">or click to browse — columns: first_name, last_name, dob, nationality, full_name, subject_type…</span>
+              <button class="btn btn--ghost btn--sm" id="browseBtn" type="button">Choose file</button>
+            </div>
+          </div>
+          <div class="batch-progress is-hidden" id="batchProgress">
+            <div class="progress"><div class="progress__bar" id="progressBar"></div></div>
+            <span class="muted" id="progressLabel"></span>
+          </div>
+          <div class="stat-row is-hidden" id="batchSummary">
+            <div class="stat"><span class="stat__num" id="statProcessed">0</span><span class="stat__lbl">Processed</span></div>
+            <div class="stat stat--alert"><span class="stat__num" id="statAlerts">0</span><span class="stat__lbl">Alerts</span></div>
+            <div class="stat"><span class="stat__num" id="statClear">0</span><span class="stat__lbl">Clear</span></div>
+            <div class="stat stat--esc"><span class="stat__num" id="statEsc">0</span><span class="stat__lbl">Escalations</span></div>
+            <button class="btn btn--ghost btn--sm" id="downloadFlagged">Download flagged queue</button>
+          </div>
+          <div class="table-wrap is-hidden" id="flaggedWrap">
+            <h3 class="section-title">Flagged records requiring manual review</h3>
+            <table class="table">
+              <thead><tr><th>Case</th><th>Subject</th><th>Type</th><th>Risk</th><th>Hits</th><th>Status</th><th></th></tr></thead>
+              <tbody id="flaggedBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ───────────── CASE WORKSPACE DRAWER ───────────── -->
+    <div class="drawer-overlay is-hidden" id="drawerOverlay"></div>
+    <aside class="drawer is-hidden" id="caseDrawer" aria-label="Case workspace"></aside>
+
+    <script src="../shared/api-client.js"></script>
+    <script src="screening.js"></script>
+  </body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kilalanin — Global Screening, Localized Trust</title>
+  <link rel="stylesheet" href="landing_page.css">
+</head>
+<body>
+
+  <nav>
+    <a href="#" class="logo" aria-label="Kilalanin home">
+      <svg class="logo-icon" viewBox="0 0 40 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="40" height="32" rx="3" fill="#1a1a6e"/>
+        <polygon points="16,6 4,16 16,26" fill="white"/>
+        <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
+      </svg>
+      KILALANIN
+    </a>
+
+    <ul class="nav-links" role="list">
+      <li><a href="#">Product</a></li>
+      <li><a href="#">About</a></li>
+      <li><a href="#">Docs</a></li>
+    </ul>
+
+    <div class="nav-actions">
+      <button class="btn-outline">Log in</button>
+      <button class="btn-primary">Get started free</button>
+    </div>
+
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <div class="mobile-menu" id="mobileMenu" role="navigation">
+    <a href="#">Product</a>
+    <a href="#">About</a>
+    <a href="#">Docs</a>
+    <div class="mobile-actions">
+      <button class="btn-outline">Log in</button>
+      <button class="btn-primary">Get started free</button>
+    </div>
+  </div>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-left">
+      <span class="eyebrow fade-up">Compliance Intelligence</span>
+      <h1 class="hero-headline fade-up" id="hero-title" style="transition-delay:0.08s">
+        Global Screening,<br>
+        <span class="accent">Localized Trust.</span>
+      </h1>
+      <p class="hero-sub fade-up" style="transition-delay:0.16s">
+        Spot the risk. Seal the deal. Kilalanin turns global intelligence into instant compliance. Screen against 300+ watchlists with zero friction.
+      </p>
+      <button class="hero-cta fade-up" style="transition-delay:0.24s">
+        Start screening for free
+      </button>
+    </div>
+
+    <div class="hero-right" aria-hidden="true">
+      <canvas class="wave-canvas" id="waveCanvas"></canvas>
+    </div>
+  </section>
+
+  <div class="stats-bar">
+    <div class="stat-item fade-up">
+      <div class="stat-label">300+ live watchlists</div>
+      <div class="stat-desc">OFAC, UN, EU, FBI, PEP databases and more. Updated daily and synced in real time.</div>
+    </div>
+  </div>
+
+  <script src="landing_page.js"></script>
+</body>
+</html>

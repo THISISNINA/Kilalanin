@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kilalanin — Screening Console</title>
+    <link rel="stylesheet" href="dashboard.css?v=20260719e" />
+  </head>
+  <body>
+    <div class="app">
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+      <!-- ================= SIDEBAR ================= -->
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <!-- Official logo — identical mark to the public landing page. -->
+          <svg class="brand-mark" viewBox="0 0 40 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect width="40" height="32" rx="3" fill="#1a1a6e"/>
+            <polygon points="16,6 4,16 16,26" fill="white"/>
+            <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">Kilalanin</span>
+            <span class="brand-sub">SCREENING TOOL</span>
+          </div>
+          <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">&times;</button>
+        </div>
+
+        <nav class="nav">
+          <p class="nav-label">Kilalanin</p>
+          <button class="nav-item active" data-view="analytics">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M3 17h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <rect x="4" y="9" width="3" height="6" rx="0.8" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="8.5" y="5" width="3" height="10" rx="0.8" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="13" y="11" width="3" height="4" rx="0.8" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            Dashboard
+          </button>
+          <button class="nav-item" data-view="workspace">
+            <svg viewBox="0 0 20 20" fill="none">
+              <rect x="2.5" y="2.5" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="11.5" y="2.5" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="2.5" y="11.5" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="11.5" y="11.5" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            Screening Tool
+          </button>
+          <button class="nav-item" data-view="cases">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3l1.5 2H16a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 16 15.5H4A1.5 1.5 0 0 1 2.5 14V6Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            Case Management
+            <span class="count" id="caseCount">0</span>
+          </button>
+
+          <p class="nav-label">Reference</p>
+          <button class="nav-item" data-view="cases" data-filter="Escalated">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M10 2.5 2.5 16h15L10 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M10 8v3.5M10 13.6v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Escalations
+          </button>
+
+          <div id="adminNavGroup" hidden>
+            <p class="nav-label">Administration</p>
+            <button class="nav-item" data-view="admin">
+              <svg viewBox="0 0 20 20" fill="none">
+                <circle cx="10" cy="6.5" r="3" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M4 16.5c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              Admin Terminal
+              <span class="count" id="pendingCount" hidden>0</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <div class="avatar" id="avatar">NN</div>
+          <div class="who">
+            <strong id="userName">Nina Nailon</strong>
+            <span id="userRole">Compliance Analyst</span>
+          </div>
+          <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+            <svg id="themeIcon" viewBox="0 0 20 20" fill="none">
+              <path d="M16 11.5A6.5 6.5 0 0 1 8.5 4a6.5 6.5 0 1 0 7.5 7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button class="theme-toggle" id="logoutBtn" aria-label="Sign out" title="Sign out">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M8 17H4.5A1.5 1.5 0 0 1 3 15.5v-11A1.5 1.5 0 0 1 4.5 3H8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M13 14l4-4-4-4M17 10H8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ================= MAIN ================= -->
+      <main class="main">
+        <header class="topbar">
+          <button class="hamburger" id="hamburger" aria-label="Menu">&#9776;</button>
+          <div>
+            <h1 id="viewTitle">Screening Tool</h1>
+            <p class="sub" id="viewSub">Run a new sanctions, PEP &amp; adverse-media check</p>
+          </div>
+          <div class="topbar-right">
+            <button class="icon-btn" id="refreshBtn" aria-label="Refresh" title="Refresh data">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path d="M4 10a6 6 0 1 0 1.5-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M4 4v3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button class="btn btn-primary" id="newScreenBtn">
+              <svg viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              New Screening
+            </button>
+          </div>
+        </header>
+
+        <div class="view-body">
+          <!-- ============ WORKSPACE VIEW ============ -->
+          <section class="view" id="view-workspace">
+            <div class="breadcrumb">
+              Workspace <span>/</span> <span class="now" id="wsCrumb">Individual</span>
+            </div>
+
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-screen="individual">Individual</button>
+              <button class="tab" data-screen="corporate">Corporate</button>
+              <button class="tab" data-screen="batch">Batch</button>
+            </div>
+
+            <!-- INDIVIDUAL -->
+            <form class="screen-panel active" id="form-individual" novalidate>
+              <section class="form-section">
+                <div class="section-head">
+                  <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7" r="3.2" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 17c0-3.2 3-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <h2>Subject Identity</h2>
+                  <span class="pill-req">Required</span>
+                </div>
+                <div class="grid">
+                  <div class="field col-6" data-field>
+                    <label class="label" for="i_caseId">Case ID<span class="req">*</span></label>
+                    <input class="input" id="i_caseId" placeholder="e.g. CASE-2026-0481" autocomplete="off" />
+                    <span class="err">A custom Case ID is required.</span>
+                  </div>
+                  <div class="field col-6" data-field>
+                    <label class="label" for="i_reportId">Reference / Report ID<span class="req">*</span></label>
+                    <input class="input" id="i_reportId" placeholder="e.g. TICKET-4821" autocomplete="off" />
+                    <span class="err">A Reference / Report ID is required.</span>
+                  </div>
+                  <div class="field col-6" data-field>
+                    <label class="label" for="i_firstName">First Name<span class="req">*</span></label>
+                    <input class="input" id="i_firstName" placeholder="e.g. Juan" autocomplete="off" />
+                    <span class="err">A subject name is required to screen.</span>
+                  </div>
+                  <div class="field col-6" data-field>
+                    <label class="label" for="i_lastName">Last Name<span class="req">*</span></label>
+                    <input class="input" id="i_lastName" placeholder="e.g. Dela Cruz" autocomplete="off" />
+                    <span class="err">A subject name is required to screen.</span>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label" for="i_passport">Passport No.</label>
+                    <input class="input" id="i_passport" placeholder="e.g. P1234567" autocomplete="off" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-section">
+                <div class="section-head">
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M3 5h14M3 10h9M3 15h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <h2>Enhanced Discriminators</h2>
+                  <span class="pill-opt">Optional</span>
+                </div>
+                <div class="grid">
+                  <div class="field col-4">
+                    <label class="label">Nationality</label>
+                    <div data-country="i_nationality"></div>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label">Country of Residence</label>
+                    <div data-country="i_residence"></div>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label">Country of Birth</label>
+                    <div data-country="i_birthCountry"></div>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label">Date of Birth</label>
+                    <div data-dob="i_dob"></div>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label" for="i_father">Father's Name</label>
+                    <input class="input" id="i_father" placeholder="Optional" autocomplete="off" />
+                  </div>
+                  <div class="field col-4">
+                    <label class="label" for="i_mother">Mother's Name</label>
+                    <input class="input" id="i_mother" placeholder="Optional" autocomplete="off" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-section">
+                <div class="section-head">
+                  <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 7v3l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <h2>Screening Configuration</h2>
+                </div>
+                <div class="config-grid">
+                  <div>
+                    <p class="config-label">Watchlist Sources</p>
+                    <div class="tags" data-watchlist>
+                      <button type="button" class="tag on" data-src="sanctions">Sanctions</button>
+                      <button type="button" class="tag on" data-src="pep">PEP Lists</button>
+                      <button type="button" class="tag on" data-src="criminal">Criminal</button>
+                      <button type="button" class="tag on" data-src="adverse">Adverse Media</button>
+                      <button type="button" class="tag on" data-src="regulatory">Regulatory</button>
+                    </div>
+                  </div>
+                  <div>
+                    <p class="config-label">Match Mode</p>
+                    <div class="mode-toggle" data-mode>
+                      <button type="button" class="mode-opt active" data-mode-val="fuzzy">
+                        <strong>Fuzzy Match</strong>
+                        <span>Catches spelling &amp; transliteration variants</span>
+                      </button>
+                      <button type="button" class="mode-opt" data-mode-val="exact">
+                        <strong>Exact Match</strong>
+                        <span>Strict — near-identical names only</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="mon-config" data-mon-config>
+                  <div class="mon-config-text">
+                    <strong>Continuous Monitoring</strong>
+                    <p class="hint">Re-screen new subjects automatically against future watchlist updates. This switch is a workspace-wide default applied to every screening you run.</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" data-mon-default />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </section>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-ghost" data-clear>Clear Form</button>
+                <button type="submit" class="btn btn-primary">
+                  <svg viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  Run Screening
+                </button>
+              </div>
+            </form>
+
+            <!-- CORPORATE -->
+            <form class="screen-panel" id="form-corporate" novalidate hidden>
+              <section class="form-section">
+                <div class="section-head">
+                  <svg viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="9" height="13" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M12 8h4a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-4M6 7.5h3M6 10.5h3M6 13.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <h2>Entity Identity</h2>
+                  <span class="pill-req">Required</span>
+                </div>
+                <div class="grid">
+                  <div class="field col-6" data-field>
+                    <label class="label" for="c_caseId">Case ID<span class="req">*</span></label>
+                    <input class="input" id="c_caseId" placeholder="e.g. KYB-2026-0091" autocomplete="off" />
+                    <span class="err">A custom Case ID is required.</span>
+                  </div>
+                  <div class="field col-6" data-field>
+                    <label class="label" for="c_reportId">Reference / Report ID<span class="req">*</span></label>
+                    <input class="input" id="c_reportId" placeholder="e.g. KYB-2291" autocomplete="off" />
+                    <span class="err">A Reference / Report ID is required.</span>
+                  </div>
+                  <div class="field col-6" data-field>
+                    <label class="label" for="c_name">Registered Entity Name<span class="req">*</span></label>
+                    <input class="input" id="c_name" placeholder="e.g. Sunrise Trading Corp." autocomplete="off" />
+                    <span class="err">An entity name is required to screen.</span>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label" for="c_registry">Registry / Tax ID</label>
+                    <input class="input" id="c_registry" placeholder="e.g. CRN 09283" autocomplete="off" />
+                  </div>
+                  <div class="field col-4">
+                    <label class="label">Country of Registration</label>
+                    <div data-country="c_country"></div>
+                  </div>
+                  <div class="field col-4">
+                    <label class="label" for="c_aliases">Known Aliases / Trade Names</label>
+                    <input class="input" id="c_aliases" placeholder="Comma separated" autocomplete="off" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-section">
+                <div class="section-head">
+                  <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 7v3l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <h2>Screening Configuration</h2>
+                </div>
+                <div class="config-grid">
+                  <div>
+                    <p class="config-label">Watchlist Sources</p>
+                    <div class="tags" data-watchlist>
+                      <button type="button" class="tag on" data-src="sanctions">Sanctions</button>
+                      <button type="button" class="tag on" data-src="regulatory">Regulatory</button>
+                      <button type="button" class="tag on" data-src="adverse">Adverse Media</button>
+                      <button type="button" class="tag on" data-src="criminal">Criminal</button>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--text-2);font-weight:500">
+                      <input type="checkbox" id="c_stripNoise" checked /> Filter low-value corporate words (Ltd, LLC, Inc)
+                    </label>
+                  </div>
+                  <div>
+                    <p class="config-label">Match Mode</p>
+                    <div class="mode-toggle" data-mode>
+                      <button type="button" class="mode-opt active" data-mode-val="fuzzy">
+                        <strong>Fuzzy Match</strong>
+                        <span>Catches spelling &amp; transliteration variants</span>
+                      </button>
+                      <button type="button" class="mode-opt" data-mode-val="exact">
+                        <strong>Exact Match</strong>
+                        <span>Strict — near-identical names only</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="mon-config" data-mon-config>
+                  <div class="mon-config-text">
+                    <strong>Continuous Monitoring</strong>
+                    <p class="hint">Re-screen new subjects automatically against future watchlist updates. This switch is a workspace-wide default applied to every screening you run.</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" data-mon-default />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </section>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-ghost" data-clear>Clear Form</button>
+                <button type="submit" class="btn btn-primary">
+                  <svg viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  Run Screening
+                </button>
+              </div>
+            </form>
+
+            <!-- BATCH -->
+            <div class="screen-panel" id="form-batch" hidden>
+              <section class="form-section">
+                <div class="section-head">
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 13v2.5A1.5 1.5 0 0 0 5 17h10a1.5 1.5 0 0 0 1.5-1.5V13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <h2>Excel / CSV Batch Screening</h2>
+                </div>
+                <p class="hint" style="margin-bottom:14px">
+                  Hybrid template: <span class="mono">Case ID*, Reference / Report ID*, EntityType* (Individual/Corporate)</span>,
+                  then the Individual block <span class="mono">(Full Name, Date of Birth, Nationality, National ID Number, Passport No.)</span>
+                  and the Corporate block <span class="mono">(Entity Name, Registry / Tax ID, Country of Registration, Aliases)</span>.
+                  Leave the block you are not using blank.
+                  <button type="button" class="link-inline" id="b_template">Download template.csv</button>.
+                </p>
+
+                <div class="dropzone" id="b_dropzone" tabindex="0" role="button" aria-label="Upload CSV or Excel file">
+                  <input type="file" id="b_file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden />
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4M8 8l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  <p class="dropzone-title">Drop your CSV or Excel file here or <span>browse</span></p>
+                  <p class="dropzone-sub">.csv · .xlsx · .xls · Individual &amp; Corporate hybrid template · up to 1000 rows</p>
+                </div>
+
+                <div class="file-chip" id="b_fileChip" hidden>
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M5 2.5h6l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 2.5v4h4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+                  <span class="file-chip-name" id="b_fileName">file.csv</span>
+                  <span class="file-chip-meta" id="b_fileMeta"></span>
+                  <button type="button" class="file-chip-x" id="b_fileClear" aria-label="Remove file">&times;</button>
+                </div>
+
+                <div class="batch-progress" id="b_progress" hidden>
+                  <div class="batch-progress-head">
+                    <span id="b_progressLabel">Screening…</span>
+                    <span id="b_progressPct">0%</span>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" id="b_progressFill"></div></div>
+                </div>
+
+                <div class="config-grid" style="margin-top:18px">
+                  <div>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);font-weight:500">
+                      <input type="checkbox" id="b_narratives" /> Generate AI narratives (slower)
+                    </label>
+                  </div>
+                  <div>
+                    <p class="config-label">Match Mode</p>
+                    <div class="mode-toggle" data-mode>
+                      <button type="button" class="mode-opt active" data-mode-val="fuzzy">
+                        <strong>Fuzzy Match</strong>
+                        <span>Catches spelling &amp; transliteration variants</span>
+                      </button>
+                      <button type="button" class="mode-opt" data-mode-val="exact">
+                        <strong>Exact Match</strong>
+                        <span>Strict — near-identical names only</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-actions" style="margin-top:18px">
+                  <button type="button" class="btn btn-primary" id="b_run" disabled>
+                    <svg viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    Run Batch
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <!-- RESULTS -->
+            <div class="results" id="results"></div>
+          </section>
+
+          <!-- ============ CASE MANAGEMENT VIEW ============ -->
+          <section class="view" id="view-cases">
+            <div class="breadcrumb">Compliance <span>/</span> <span class="now">Case Ledger</span></div>
+
+            <div class="filter-bar">
+              <div class="search-box">
+                <svg viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input id="caseSearch" placeholder="Search by subject name or report ID…" />
+              </div>
+              <div class="select-wrap">
+                <select class="filter-select" id="fRisk">
+                  <option value="">All Risk Levels</option>
+                  <option value="HIGH">High</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="LOW">Low</option>
+                  <option value="CLEAR">Clear</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <select class="filter-select" id="fType">
+                  <option value="">All Entities</option>
+                  <option value="individual">Individual</option>
+                  <option value="entity">Corporate</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <select class="filter-select" id="fStatus">
+                  <option value="">All Statuses</option>
+                  <option value="To Be Reviewed">Pending Review</option>
+                  <option value="Hit">Hit</option>
+                  <option value="Escalated">Escalated</option>
+                  <option value="Cleared">Closed False Positive</option>
+                  <option value="Blocked">Confirmed Match</option>
+                  <option value="Clear">Clear (no match)</option>
+                </select>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="fReset">Reset</button>
+              <button class="btn btn-primary btn-sm" id="caseExport" title="Download the filtered profiles as CSV">
+                <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 14v2.5A1 1 0 0 0 5 17.5h10a1 1 0 0 0 1-1V14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                Download Register
+              </button>
+            </div>
+
+            <div class="table-wrap">
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Case ID</th>
+                      <th>Reference</th>
+                      <th>Subject</th>
+                      <th>Type</th>
+                      <th>Match Confidence</th>
+                      <th>Status</th>
+                      <th>Timestamp</th>
+                      <th>Actor</th>
+                      <th>Monitoring</th>
+                    </tr>
+                  </thead>
+                  <tbody id="caseBody"></tbody>
+                </table>
+              </div>
+              <div class="table-foot">
+                <span id="caseFootCount">—</span>
+                <span class="mono">GET /v1/screen</span>
+              </div>
+            </div>
+
+            <!-- Deep-dive case workspace (slides in over the ledger) -->
+            <div class="case-detail" id="caseDetail" hidden></div>
+          </section>
+
+          <!-- ============ ANALYTICS / MAIN DASHBOARD VIEW ============ -->
+          <section class="view active" id="view-analytics">
+            <div class="breadcrumb">Insights <span>/</span> <span class="now">Dashboard</span></div>
+
+            <!-- Dashboard date-range filter (drives the KPI period) -->
+            <div class="dash-filter-bar">
+              <span class="dash-filter-label">Reporting period</span>
+              <div class="select-wrap">
+                <select class="filter-select" id="dashRange">
+                  <option value="all">All time</option>
+                  <option value="day">Today</option>
+                  <option value="month">This month</option>
+                  <option value="year">This year</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="analyticsBody"></div>
+
+            <!-- Risk Distribution + Live Activity share one responsive row:
+                 a full-width bar panel left a band of dead space between the
+                 short bars and the counts, and an awkward gap above the feed. -->
+            <div class="dash-cols">
+              <div class="panel dash-dist" id="riskDistPanel" hidden>
+                <h3>Risk Distribution</h3>
+                <div id="riskDistBody"></div>
+              </div>
+              <!-- Live Activity History console (relocated from the workspace) -->
+              <section class="activity-console" id="activityConsole">
+                <div class="activity-head">
+                  <div class="activity-title">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    Latest Activity History
+                  </div>
+                  <span class="activity-sub">Streaming across your company workspace</span>
+                </div>
+                <div class="activity-feed" id="activityFeed"></div>
+              </section>
+            </div>
+          </section>
+
+          <!-- ============ ADMIN TERMINAL VIEW ============ -->
+          <section class="view" id="view-admin">
+            <div class="breadcrumb">Administration <span>/</span> <span class="now">Access Control</span></div>
+            <div id="adminBody"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div class="toast-wrap" id="toastWrap"></div>
+
+    <!-- Reusable modal host (justification prompts, confirmations) -->
+    <div class="modal-overlay" id="modalOverlay" hidden>
+      <div class="modal" id="modalCard" role="dialog" aria-modal="true"></div>
+    </div>
+
+    <!-- Vendored (self-contained, no CDN) for the bulk ZIP report download -->
+    <script src="../shared/vendor/jszip.min.js"></script>
+    <script src="../shared/vendor/FileSaver.min.js"></script>
+    <!-- ?v= cache-buster: bump when shipping JS fixes — Safari serves cached
+         subresources on plain reload, so a changed URL is the reliable flush -->
+    <script src="../shared/api-client.js?v=20260719d"></script>
+    <script src="dashboard.js?v=20260719e"></script>
+  </body>
+</html>
