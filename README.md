@@ -4,7 +4,7 @@ A local compliance screening tool built for fast risk assessment, identity verif
 
 Kilalanin runs **AML / KYC / KYB** checks against **Watchlists & Sanctions**, **Press Releases**, and **Adverse Media** — entirely on your own machine. One command boots the API and the UI on a single port, with no cloud dependency required.
 
-> **A framework tool, not a decision-maker.** The engine provides data, scores, and recommendations, and flags cases for escalation. It never auto-clears or auto-blocks — final disposition is always a human analyst's determination.
+> **A framework tool, not a decision-maker.** The engine provides data, scores, and recommendations, and flags cases for escalation. It never auto-clears or auto-blocks final disposition is always a human analyst's determination.
 
 ---
 
