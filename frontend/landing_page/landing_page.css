@@ -1,15 +1,16 @@
-/* ── Reset & base ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --navy:      #1a1a6e;
-  --indigo:    #3b3bb8;
-  --violet:    #6c63d6;
-  --lavender:  #c4bfee;
-  --bg:        #e8e8f4;
-  --white:     #ffffff;
-  --text-body: #5a5a72;
-  --tag-bg:    #d6d2f0;
+  --navy:      #2F80ED;
+  --indigo:    #5B9DF0;
+  --violet:    #8FBBF5;
+  --lavender:  #16233A;
+  --bg:        #0B0F19;
+  --white:     #161B26;
+  --text:      #E6E8EC;
+  --text-body: #9AA0AC;
+  --tag-bg:    #16233A;
+  --border:    #232838;
   --font:      'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
@@ -18,17 +19,16 @@ html { scroll-behavior: smooth; }
 body {
   font-family: var(--font);
   background: var(--bg);
-  color: var(--navy);
+  color: var(--text);
   min-height: 100vh;
 }
 
-/* ── Nav ── */
 nav {
   position: sticky;
   top: 0;
   z-index: 100;
   background: var(--white);
-  border-bottom: 1px solid #e0dff0;
+  border-bottom: 1px solid var(--border);
   padding: 0 clamp(1.25rem, 5vw, 3rem);
   height: 68px;
   display: flex;
@@ -90,12 +90,12 @@ nav {
   transition: background 0.2s, color 0.2s;
   white-space: nowrap;
 }
-.btn-outline:hover { background: var(--navy); color: var(--white); }
+.btn-outline:hover { background: var(--navy); color: #fff; }
 
 .btn-primary {
   padding: 0.55rem 1.3rem;
   background: var(--navy);
-  color: var(--white);
+  color: #fff;
   border: none;
   border-radius: 6px;
   font-size: 0.9rem;
@@ -106,7 +106,6 @@ nav {
 }
 .btn-primary:hover { background: var(--indigo); transform: translateY(-1px); }
 
-/* hamburger */
 .hamburger {
   display: none;
   flex-direction: column;
@@ -135,7 +134,7 @@ nav {
   left: 0;
   right: 0;
   background: var(--white);
-  border-bottom: 1px solid #e0dff0;
+  border-bottom: 1px solid var(--border);
   padding: 1.25rem clamp(1.25rem, 5vw, 3rem);
   z-index: 99;
   flex-direction: column;
@@ -148,7 +147,7 @@ nav {
   font-weight: 600;
   font-size: 1rem;
   padding: 0.4rem 0;
-  border-bottom: 1px solid #f0eff8;
+  border-bottom: 1px solid var(--border);
 }
 .mobile-menu .mobile-actions {
   display: flex;
@@ -157,7 +156,6 @@ nav {
 }
 .mobile-menu .mobile-actions button { flex: 1; }
 
-/* ── Hero ── */
 .hero {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -193,7 +191,7 @@ nav {
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: -0.03em;
-  color: var(--navy);
+  color: var(--text);
   margin-bottom: 0.25rem;
 }
 
@@ -212,7 +210,7 @@ nav {
 .hero-cta {
   padding: 0.85rem 2rem;
   background: var(--navy);
-  color: var(--white);
+  color: #fff;
   border: none;
   border-radius: 8px;
   font-size: 1rem;
@@ -220,17 +218,17 @@ nav {
   cursor: pointer;
   width: fit-content;
   transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
-  box-shadow: 0 4px 20px rgba(26,26,110,0.25);
+  box-shadow: 0 4px 20px rgba(47,128,237,0.25);
 }
 .hero-cta:hover {
   background: var(--indigo);
   transform: translateY(-2px);
-  box-shadow: 0 8px 28px rgba(26,26,110,0.3);
+  box-shadow: 0 8px 28px rgba(47,128,237,0.3);
 }
 
-/* ── Animated wave panel ── */
 .hero-right {
-  background: linear-gradient(135deg, #6c63d6 0%, #4a44b8 40%, #2e2a9e 100%);
+  background: var(--lavender);
+  border-left: 1px solid var(--border);
   position: relative;
   overflow: hidden;
 }
@@ -242,10 +240,9 @@ nav {
   height: 100%;
 }
 
-/* ── Stats bar ── */
 .stats-bar {
   background: var(--white);
-  border-top: 1px solid #e8e7f4;
+  border-top: 1px solid var(--border);
   padding: 1.35rem clamp(1.25rem, 5vw, 4rem);
   display: flex;
   align-items: center;
@@ -261,7 +258,7 @@ nav {
 .stat-label {
   font-size: 0.82rem;
   font-weight: 800;
-  color: var(--navy);
+  color: var(--text);
   letter-spacing: 0.01em;
 }
 
@@ -271,7 +268,6 @@ nav {
   margin-top: 0.15rem;
 }
 
-/* ── Responsive ── */
 @media (max-width: 800px) {
   .nav-links, .nav-actions { display: none; }
   .hamburger { display: flex; }
@@ -299,7 +295,6 @@ nav {
   .stat-item { min-width: 40%; }
 }
 
-/* ── Scroll fade-in ── */
 .fade-up {
   opacity: 0;
   transform: translateY(20px);

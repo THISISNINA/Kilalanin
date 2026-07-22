@@ -1,11 +1,3 @@
-/**
- * screening_company.js
- * Handles UI behaviour for the Kilalanin Screening – Entity/Corporate page.
- */
-
-/* ─────────────────────────────────────────────
-   COUNTRY LIST (ISO 3166-1 alpha-2 subset)
-───────────────────────────────────────────── */
 const COUNTRIES = [
   { code: "AE", name: "United Arab Emirates" },
   { code: "AF", name: "Afghanistan" },
@@ -74,11 +66,7 @@ const COUNTRIES = [
   { code: "YE", name: "Yemen" },
 ];
 
-/* ─────────────────────────────────────────────
-   POPULATE COUNTRY SELECTS
-───────────────────────────────────────────── */
 function populateCountrySelects() {
-  // Changed selector to target by ID so it doesn't accidentally dump countries into your City field
   const countrySelect = document.getElementById("countryIncorporation");
   if (!countrySelect) return;
 
@@ -90,9 +78,6 @@ function populateCountrySelects() {
   });
 }
 
-/* ─────────────────────────────────────────────
-   SIDEBAR TOGGLE (mobile)
-───────────────────────────────────────────── */
 function initSidebar() {
   const sidebar = document.getElementById("sidebar");
   const overlay = document.getElementById("sidebarOverlay");
@@ -115,13 +100,10 @@ function initSidebar() {
   overlay.addEventListener("click", close);
 }
 
-/* ─────────────────────────────────────────────
-   TABS
-───────────────────────────────────────────── */
 function initTabs() {
   const tabs = document.querySelectorAll(".tab");
   tabs.forEach((tab) => {
-    if (tab.tagName === "A") return; // Let links navigate normally
+    if (tab.tagName === "A") return;
     tab.addEventListener("click", () => {
       tabs.forEach((t) => t.classList.remove("active"));
       tab.classList.add("active");
@@ -129,9 +111,6 @@ function initTabs() {
   });
 }
 
-/* ─────────────────────────────────────────────
-   WATCHLIST TAG TOGGLE
-───────────────────────────────────────────── */
 function initWatchlistTags() {
   const container = document.getElementById("watchlistTags");
   if (!container) return;
@@ -143,9 +122,6 @@ function initWatchlistTags() {
   });
 }
 
-/* ─────────────────────────────────────────────
-   MATCH THRESHOLD SLIDER
-───────────────────────────────────────────── */
 function initSlider() {
   const slider = document.getElementById("matchThreshold");
   const valueDisplay = document.getElementById("thresholdValue");
@@ -159,12 +135,9 @@ function initSlider() {
   }
 
   slider.addEventListener("input", update);
-  update(); // Initial run to set track fill on load
+  update();
 }
 
-/* ─────────────────────────────────────────────
-   FORM BUTTON ACTIONS & REFRESH
-───────────────────────────────────────────── */
 function initFormActions() {
   const form = document.getElementById("screeningForm");
   const clearBtn = document.getElementById("clearFormBtn");
@@ -173,8 +146,7 @@ function initFormActions() {
   if (clearBtn && form) {
     clearBtn.addEventListener("click", () => {
       form.reset();
-      // Reset slider visual manually since form.reset() updates value but not the linear-gradient style
-      initSlider();
+      initSlider(); // form.reset() restores the input value but not the gradient fill, so re-run
     });
   }
 
@@ -185,10 +157,6 @@ function initFormActions() {
   }
 }
 
-/* ─────────────────────────────────────────────
-   MANDATORY INITIALIZATION TRIGGER
-───────────────────────────────────────────── */
-// This is the missing link that kicks off all your logic when the HTML DOM is fully parsed!
 document.addEventListener("DOMContentLoaded", () => {
   populateCountrySelects();
   initSidebar();

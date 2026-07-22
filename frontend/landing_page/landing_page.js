@@ -1,4 +1,3 @@
-// ── Hamburger toggle ──
 const hamburger = document.getElementById('hamburger');
 const mobileMenu = document.getElementById('mobileMenu');
 
@@ -8,7 +7,6 @@ hamburger.addEventListener('click', () => {
   hamburger.setAttribute('aria-expanded', open);
 });
 
-// Close on outside click
 document.addEventListener('click', (e) => {
   if (!hamburger.contains(e.target) && !mobileMenu.contains(e.target)) {
     mobileMenu.classList.remove('open');
@@ -17,7 +15,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ── Wave canvas animation ──
 (function () {
   const canvas = document.getElementById('waveCanvas');
   const ctx = canvas.getContext('2d');
@@ -65,18 +62,16 @@ document.addEventListener('click', (e) => {
 
   draw();
 
-  // Pause when not visible
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(animId);
     } else {
-      t += 0.001; // small nudge so it doesn't freeze
+      t += 0.001; // nudge t so resuming doesn't render a frozen frame
       draw();
     }
   });
 })();
 
-// ── Scroll fade-in ──
 const fadeEls = document.querySelectorAll('.fade-up');
 
 const observer = new IntersectionObserver((entries) => {

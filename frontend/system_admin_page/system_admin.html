@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="system_admin.css?v=20260719b" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="../shared/api-client.js?v=20260719d"></script>
+  <script src="../shared/auth-guard.js?v=1" data-mode="system-admin"></script>
 </head>
 <body>
   <!-- Access is gated in JS: any non–System-Admin is redirected before render. -->
@@ -15,7 +17,7 @@
     <header class="sa-topbar">
       <div class="sa-brand">
         <svg class="sa-brand__mark" viewBox="0 0 40 32" aria-hidden="true">
-          <rect width="40" height="32" rx="3" fill="#1a1a6e"/>
+          <rect width="40" height="32" rx="3" fill="#2F80ED"/>
           <polygon points="16,6 4,16 16,26" fill="white"/>
           <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
         </svg>
@@ -112,7 +114,6 @@
 
   <div class="sa-toast" id="sa-toast" role="alert" aria-live="assertive"></div>
 
-  <script src="../shared/api-client.js?v=20260719d"></script>
   <script src="system_admin.js?v=20260719d"></script>
 </body>
 </html>

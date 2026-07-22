@@ -1,12 +1,3 @@
-/**
- * screening.js — Kilalanin multi-mode Screening Workspace.
- *
- * Three modes (Individual / Corporate / Batch) share one backend API. No
- * screening data or matching logic lives here — the page collects inputs,
- * calls the API, and renders comparisons, the flagged queue, the analyst
- * workflow (disposition / escalate / whitelist) and the tamper-evident audit
- * trail returned by the backend.
- */
 (function () {
   "use strict";
 
@@ -14,7 +5,6 @@
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
-  // --- Auth guard ----------------------------------------------------------
   if (!API || !API.isAuthenticated()) {
     window.location.href = "../login_signup_page/login_signup.html";
     return;
@@ -26,7 +16,6 @@
     return d.innerHTML;
   }
 
-  // Lightweight toast (used by inline actions).
   let toastTimer;
   function toast(msg, kind = "ok") {
     let t = document.getElementById("kToast");
@@ -42,15 +31,10 @@
     toastTimer = setTimeout(() => (t.className = "ktoast"), 3200);
   }
 
-  /**
-   * Apply a disposition from an inline control. "Close as False Positive"
-   * requires a compliance rationale. On success the change is already in the
-   * backend and immediately reflected in the Management Dashboard KPIs.
-   */
   async function applyDisposition(caseId, disposition, opts = {}) {
     const label = { FALSE_POSITIVE: "Close as False Positive", TRUE_MATCH: "Confirm True Match" }[disposition];
     const rationale = window.prompt(`${label}\n\nCompliance rationale (required):`, "");
-    if (rationale == null) return; // cancelled
+    if (rationale == null) return;
     if (rationale.trim().length < 3) return toast("A compliance rationale is required.", "err");
     try {
       await API.setDisposition(caseId, disposition, rationale.trim(), {
@@ -100,7 +84,6 @@
     });
   }
 
-  // --- Header --------------------------------------------------------------
   const user = API.getUser();
   if (user) $("#whoami").textContent = user.name + " · " + user.role;
   $("#logoutBtn").onclick = () => {
@@ -119,7 +102,6 @@
       pill.classList.add("err");
     });
 
-  // --- Tabs ----------------------------------------------------------------
   $$(".tab").forEach((tab) => {
     tab.onclick = () => {
       $$(".tab").forEach((t) => t.classList.remove("tab--active"));
@@ -129,7 +111,6 @@
     };
   });
 
-  // --- Threshold sliders ---------------------------------------------------
   function bindSlider(id, outId) {
     const el = $("#" + id);
     const out = $("#" + outId);
@@ -137,10 +118,6 @@
   }
   bindSlider("indThresh", "indThreshVal");
   bindSlider("corpThresh", "corpThreshVal");
-
-  /* ======================================================================
-     Side-by-side comparison rendering (shared by individual + corporate)
-     ====================================================================== */
 
   const IDENT_LABELS = {
     date_of_birth: "Date of birth",
@@ -150,7 +127,6 @@
   };
 
   function compareRow(label, subjectVal, matchVal, state) {
-    // state: 'match' | 'missing' | 'plain'
     const cls = state === "match" ? "frow--match" : state === "missing" ? "frow--missing" : "";
     return `<div class="frow ${cls}">
         <span class="frow__k">${esc(label)}</span>
@@ -158,7 +134,6 @@
       </div>`;
   }
 
-  /** Build a match card with a subject-vs-watchlist comparison. */
   function renderHit(m, subject, caseId) {
     const matched = new Set(m.matched_identifiers || []);
     const missing = new Set(m.missing_identifiers || []);
@@ -202,7 +177,6 @@
       </div>`;
   }
 
-  /** Multi-source lineage panel — every list each matched identity appears on. */
   function renderLineage(groups) {
     if (!groups || !groups.length) return "";
     const rows = groups
@@ -221,7 +195,6 @@
         ${rows}</div>`;
   }
 
-  /** Render a full screening result (subject = the entered profile). */
   function renderResult(container, result, subject) {
     const cid = result.case_id;
     const hits = (result.matches || []).map((m) => renderHit(m, subject, cid)).join("");
@@ -256,13 +229,10 @@
     $("#dlReport", container).onclick = () => API.downloadReport(cid).catch((e) => alert(e.message));
     wireDispositionBars(container, cid);
 
-    // Kick off the on-demand live adverse-media screen (non-blocking).
     loadMedia($("#mediaSection", container), subject.name, cid);
   }
 
-  /** Submit + poll the async live adverse-media job; render risk cards.
-   *  The live `detail` from the backend names the provider being queried
-   *  (e.g. "Querying GDELT global crawler…" → "…falling back to Google News RSS…"). */
+  // Polls the async media-screen job; `detail` messages name the provider being queried in real time (e.g. GDELT crawler falling back to Google News RSS).
   async function loadMedia(section, name, caseId) {
     if (!section) return;
     const render = (job) => {
@@ -333,7 +303,6 @@
     }
   }
 
-  // --- Individual mode -----------------------------------------------------
   $("#individualForm").onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
@@ -360,7 +329,6 @@
     submitScreen($("#individualResults"), payload, profile, $("button[type=submit]", f));
   };
 
-  // --- Corporate mode ------------------------------------------------------
   $("#corporateForm").onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
@@ -382,9 +350,6 @@
     submitScreen($("#corporateResults"), payload, profile, $("button[type=submit]", f));
   };
 
-  /* ======================================================================
-     Batch mode
-     ====================================================================== */
   const CHUNK = 25;
   let flaggedQueue = [];
 
@@ -416,7 +381,6 @@
     });
   }
 
-  /** Normalize a raw record (CSV/JSON) into the API ScreenIn shape. */
   function toRecord(raw) {
     const r = {};
     const g = (k) => raw[k] ?? raw[k.replace(/_/g, "")] ?? null;
@@ -434,7 +398,6 @@
       r.date_of_birth = { year: dob.slice(0, 4), month: dob.slice(5, 7), day: dob.slice(8, 10) };
     r.match_threshold = Number(g("threshold") || g("match_threshold") || 0.8);
     if (r.match_threshold > 1) r.match_threshold /= 100;
-    // strip empty keys
     Object.keys(r).forEach((k) => (r[k] === null || r[k] === "") && delete r[k]);
     return r;
   }
@@ -522,9 +485,6 @@
     URL.revokeObjectURL(a.href);
   };
 
-  /* ======================================================================
-     Case workspace drawer: disposition, escalate, whitelist, audit trail
-     ====================================================================== */
   const drawer = $("#caseDrawer");
   const overlay = $("#drawerOverlay");
   overlay.onclick = closeDrawer;

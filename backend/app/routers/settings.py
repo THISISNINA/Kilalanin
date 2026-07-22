@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from .. import config, db, jobs
 from ..ai import ai_available
 from ..crypto import encryption_status
-from ..deps import require_active
+from ..deps import require_active, require_admin
 from ..ingestion.sources import REGULATOR_DOMAINS, SANCTIONS_SOURCES
 from ..matching.engine import MAX_THRESHOLD, MIN_THRESHOLD
 
@@ -44,7 +44,7 @@ class SettingsPatch(BaseModel):
 
 
 @router.patch("")
-def update_settings(body: SettingsPatch, user: dict = Depends(require_active)):
+def update_settings(body: SettingsPatch, user: dict = Depends(require_admin)):
     patch = {k: v for k, v in body.model_dump().items() if v is not None}
     if "default_threshold" in patch:
         t = patch["default_threshold"]

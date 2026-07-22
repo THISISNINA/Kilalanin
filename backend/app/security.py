@@ -1,11 +1,4 @@
-"""
-Authentication: scrypt password hashing + compact HMAC-signed bearer tokens.
-
-Uses only the standard library (hashlib.scrypt, hmac) so there is no dependency
-on passlib/python-jose. Tokens are JWT-shaped (header.payload.signature,
-HS256-equivalent via HMAC-SHA256) and carry the analyst identity used as the
-`actor` on every audit-ledger entry.
-"""
+# Authentication: scrypt password hashing + compact HMAC-signed bearer tokens, stdlib-only (no passlib/python-jose dependency).
 
 from __future__ import annotations
 
@@ -18,8 +11,6 @@ import time
 
 from . import config
 
-
-# --- Password hashing (scrypt) ----------------------------------------------
 
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
@@ -40,8 +31,6 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-# --- Bearer tokens (JWT-shaped, HMAC-SHA256) --------------------------------
-
 def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
@@ -54,9 +43,7 @@ def issue_token(email: str, display_name: str, role: str,
                 company_id: str | None = None, status: str = "active",
                 is_system_admin: bool = False,
                 extra: dict | None = None) -> str:
-    """`extra` merges additional claims into the payload (it cannot override the
-    reserved identity/expiry claims). Used for the public demo's session id
-    ("demo": <sid>), which binds the token to one in-memory workspace."""
+    # extra merges additional claims (cannot override reserved ones) — used for the demo session id that binds a token to one workspace
     header = {"alg": "HS256", "typ": "JWT"}
     now = int(time.time())
     payload = dict(extra or {})

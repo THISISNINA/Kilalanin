@@ -13,22 +13,42 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
-from .. import config, db, demo
+from .. import config, db, demo, ratelimit
 from ..deps import current_user
 from ..security import hash_password, issue_token, verify_password, verify_token
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
 
+def _client_ip(request: Request | None) -> str:
+    # None only when a router function is called directly (unit tests bypassing HTTP) rather
+    # than through FastAPI, which always supplies a real Request for this parameter type.
+    if request is None or request.client is None:
+        return "unknown"
+    return request.client.host
+
+
+def _throttle_auth(kind: str, ip: str, email: str) -> None:
+    # Two windows per endpoint kind: a loose per-IP cap (scripted spray across many emails/demo
+    # sessions) and a tighter per-account cap (credential stuffing / signup spam against one target).
+    try:
+        ratelimit.check(f"{kind}:ip", ip, config.LOGIN_RATE_LIMIT_PER_IP, config.LOGIN_RATE_LIMIT_PER_IP_WINDOW)
+        ratelimit.check(f"{kind}:acct", f"{ip}:{email.lower()}",
+                        config.LOGIN_RATE_LIMIT_PER_ACCOUNT, config.LOGIN_RATE_LIMIT_PER_ACCOUNT_WINDOW)
+    except ratelimit.RateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc),
+                            headers={"Retry-After": str(exc.retry_after)}) from exc
+
+
 class SignupIn(BaseModel):
     first_name: str = Field(min_length=1)
     last_name: str = Field(min_length=1)
     email: EmailStr
-    company: str = Field(min_length=1)          # company name (used when creating)
-    company_code: str | None = None             # join code (used when joining)
+    company: str = Field(min_length=1)
+    company_code: str | None = None
     password: str = Field(min_length=8)
 
 
@@ -45,10 +65,11 @@ class TokenOut(BaseModel):
     status: str
     company_id: str | None = None
     company_name: str | None = None
-    company_code: str | None = None             # returned to admins so they can share it
+    company_code: str | None = None
     company_status: str | None = None           # active | suspended (drives the UI lock)
     is_system_admin: bool = False               # platform Super Admin (routes to /system-admin)
     demo: bool = False                          # public-demo session (client keeps it tab-scoped)
+    demo_unlimited: bool = False                # no screening cap on this session; only ever true post-login
 
 
 class ActivateIn(BaseModel):
@@ -89,21 +110,38 @@ def _is_demo_login(email: str, password: str) -> bool:
     return hmac.compare_digest(password.encode(), config.DEMO_PASSWORD.encode())
 
 
-def _demo_session() -> TokenOut:
+def _is_unlimited_demo_login(email: str, password: str) -> bool:
+    """Same mechanism as _is_demo_login, for the second, uncapped identity (DEMO_UNLIMITED_EMAIL
+    / DEMO_UNLIMITED_PASSWORD). Absent unless both are set; never referenced by GET /v1/auth/demo
+    or any other unauthenticated response, so it is opt-in and stays unadvertised."""
+    if not (config.DEMO_MODE and config.DEMO_UNLIMITED_EMAIL and config.DEMO_UNLIMITED_PASSWORD):
+        return False
+    if email.lower().strip() != config.DEMO_UNLIMITED_EMAIL.lower().strip():
+        return False
+    return hmac.compare_digest(password.encode(), config.DEMO_UNLIMITED_PASSWORD.encode())
+
+
+def _demo_session(ip: str, unlimited: bool = False) -> TokenOut:
     """Provision an isolated in-memory workspace for this visitor and bind the
     token to it. Concurrent logins to the shared demo account each get their
-    own workspace — nobody sees or wipes anyone else's work (see demo.py)."""
-    sess = demo.create_session()
+    own workspace — nobody sees or wipes anyone else's work (see demo.py).
+    `ip` bounds how many fresh workspaces one visitor can mint per hour, so
+    logging out and back in can't hand out unlimited screenings — skipped
+    entirely when `unlimited` is set, since that session has no cap to protect."""
+    sess = demo.create_session(ip, unlimited=unlimited)
+    extra = {"demo": sess["sid"]}
+    if unlimited:
+        extra["demo_unlimited"] = True
     token = issue_token(
         sess["email"], sess["display_name"], "admin",
         company_id=sess["company_id"], status="active",
-        extra={"demo": sess["sid"]},
+        extra=extra,
     )
     return TokenOut(
         token=token, display_name=sess["display_name"], email=sess["email"],
         role="admin", status="active",
         company_id=sess["company_id"], company_name=sess["company_name"],
-        demo=True,
+        demo=True, demo_unlimited=unlimited,
     )
 
 
@@ -123,7 +161,8 @@ def demo_info():
 
 
 @router.post("/signup", response_model=TokenOut, status_code=201)
-def signup(body: SignupIn):
+def signup(body: SignupIn, request: Request = None):
+    _throttle_auth("signup", _client_ip(request), body.email)
     if config.DEMO_MODE:
         raise HTTPException(
             status_code=403,
@@ -135,7 +174,6 @@ def signup(body: SignupIn):
     display_name = f"{body.first_name[0]}. {body.last_name}"
 
     if body.company_code:
-        # --- Join an existing tenant (gatekept) ---
         company = db.get_company_by_code(body.company_code)
         if not company:
             raise HTTPException(status_code=404, detail="Invalid company join code.")
@@ -147,7 +185,6 @@ def signup(body: SignupIn):
         db.append_audit("SIGNUP_PENDING", body.email, "user", body.email,
                         {"company_id": company["id"]})
     else:
-        # --- Create a new tenant; first registrant is the administrator ---
         if db.find_company_by_name(body.company):
             raise HTTPException(
                 status_code=409,
@@ -166,12 +203,14 @@ def signup(body: SignupIn):
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn):
-    # Public demo account: checked BEFORE the users table — the demo identity
-    # lives per-session in memory, never as a persistent user row. No audit
-    # entry lands in the real ledger; the session's own ledger starts pristine.
+def login(body: LoginIn, request: Request = None):
+    ip = _client_ip(request)
+    _throttle_auth("login", ip, body.email)
+    # Checked before the users table: the demo identity lives per-session in memory, never as a persistent row.
     if _is_demo_login(body.email, body.password):
-        return _demo_session()
+        return _demo_session(ip)
+    if _is_unlimited_demo_login(body.email, body.password):
+        return _demo_session(ip, unlimited=True)
     user = db.get_user(body.email)
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
@@ -196,15 +235,18 @@ def logout(authorization: str | None = Header(default=None)):
 
 
 @router.post("/activate", response_model=TokenOut)
-def activate(body: ActivateIn):
+def activate(body: ActivateIn, request: Request = None):
     """Complete an invited Company Admin account via the one-time activation token
     the System Admin issued at provisioning time. Sets the password, consumes the
     token, and returns a live session."""
+    # No email is known pre-lookup, so the account-scoped window keys on the token
+    # itself — this is what stops the token from being brute-forced.
+    _throttle_auth("activate", _client_ip(request), body.token.strip())
     user = db.get_user_by_activation_token(body.token.strip())
     if not user:
         raise HTTPException(status_code=404, detail="Invalid or already-used activation link.")
     db.set_password(user["email"], hash_password(body.password))
-    db.set_activation_token(user["email"], None)  # consume the one-time token
+    db.set_activation_token(user["email"], None)
     db.append_audit("ADMIN_ACTIVATED", user["email"], "user", user["email"],
                     {"company_id": user.get("company_id")})
     row = db.get_user(user["email"])
@@ -217,18 +259,20 @@ def me(user: dict = Depends(current_user)):
     """Live session refresh — reflects the DB so a freshly-approved analyst is
     upgraded from 'pending' to 'active' (and gets a new token) without re-login."""
     if user.get("demo_sid"):
-        # Reissue WITH the demo claim — a token minted without it would detach
-        # this client from its in-memory workspace and hit the real database.
+        # Reissue WITH the demo claim(s) — without it the client would detach from its workspace and hit the real database.
+        extra = {"demo": user["demo_sid"]}
+        if user.get("demo_unlimited"):
+            extra["demo_unlimited"] = True
         token = issue_token(
             user["email"], user["name"], user["role"],
             company_id=user["company_id"], status="active",
-            extra={"demo": user["demo_sid"]},
+            extra=extra,
         )
         return TokenOut(
             token=token, display_name=user["name"], email=user["email"],
             role=user["role"], status="active",
             company_id=user["company_id"], company_name=demo.DEMO_COMPANY_NAME,
-            demo=True,
+            demo=True, demo_unlimited=bool(user.get("demo_unlimited")),
         )
     row = db.get_user(user["email"])
     if not row:

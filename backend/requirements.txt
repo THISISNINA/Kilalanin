@@ -5,7 +5,8 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic[email]>=2.7
-openai>=1.40           # OpenAI-compatible client for the local Ollama engine (llama3.1)
+python-dotenv>=1.0    # loads backend/.env into the process env in dev; a no-op if the file is absent
+openai>=1.40           # OpenAI-compatible client for the local Ollama engine (llama3.1) and Groq
 anthropic>=0.40        # optional secondary AI engine (compliance narratives + classification)
 cryptography>=42.0     # AES-256-GCM field encryption at rest
 reportlab>=4.0         # regulator-ready PDF reports

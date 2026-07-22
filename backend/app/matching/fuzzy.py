@@ -1,19 +1,4 @@
-"""
-Fuzzy name-matching primitives for the Kilalanin screening engine.
-
-Pure standard library — no third-party dependencies — so the matching core can
-run, be unit-tested, and be reasoned about in isolation from the web layer.
-
-Algorithms implemented:
-  * normalise()        – deterministic name canonicalisation
-  * levenshtein()      – edit distance + ratio (0..1)
-  * jaro() / jaro_winkler() – Jaro-Winkler similarity (0..1)
-  * token_sort_ratio() – order-independent token comparison
-  * similarity()       – composite score used by the engine
-
-The engine treats a score >= `threshold` (0.60..0.95, supplied per request) as a
-candidate match. Nothing here auto-clears or auto-blocks; it only scores.
-"""
+# Fuzzy name-matching primitives, pure stdlib so the matching core is unit-testable in isolation from the web layer. Scores only — never auto-clears or auto-blocks.
 
 from __future__ import annotations
 
@@ -30,13 +15,22 @@ __all__ = [
     "similarity",
 ]
 
-# Common corporate suffixes stripped when comparing entity names so that
-# "Sunrise Trading Corp." and "Sunrise Trading" are treated as the same core.
+# stripped when comparing entity names so "Sunrise Trading Corp." and "Sunrise Trading" are treated as the same core
 _ENTITY_NOISE = {
     "corp", "corporation", "inc", "incorporated", "llc", "ltd", "limited",
     "co", "company", "plc", "gmbh", "sa", "ag", "bv", "nv", "pte", "llp",
     "trading", "holdings", "group", "international", "intl",
 }
+
+# The Arabic definite article ("al-") is romanised inconsistently across sanctions lists
+# and news sources (al-, el-, ad-, ash-, ...) depending on the sun-letter it precedes.
+# Left in as an ordinary token, an unmatched "Al" vs "El" pair (~0.67 similarity, below
+# the token-match floor) drags the Dice score down even when the given name and surname
+# both match strongly — e.g. "Muammar Al-Qadafi" vs "Moammar El-Gadhafi" scored 0.588
+# (a MISS at the 0.85 fuzzy threshold) though "Muammar"~"Moammar" (0.91) and
+# "Qadafi"~"Gadhafi" (0.85) both cleared it individually. Always stripped, on both sides
+# of an individual or entity comparison, the same way corporate suffixes are.
+_TRANSLITERATION_PARTICLES = {"al", "el", "ad", "ash", "adh", "ath"}
 
 
 def strip_accents(text: str) -> str:
@@ -47,21 +41,13 @@ def strip_accents(text: str) -> str:
 
 @lru_cache(maxsize=8192)
 def normalise(name: str, *, drop_entity_noise: bool = False) -> str:
-    """Canonicalise a name for comparison.
-
-    Lowercase, strip accents, remove punctuation, collapse whitespace, and
-    optionally drop generic corporate suffixes. Deterministic so identical
-    inputs always hash/compare identically (important for the audit ledger) —
-    which is also why it can be memoized: during a screen the QUERY name is
-    re-normalised once per candidate (50k+ times); the cache collapses that to
-    one computation, and hot entries survive eviction because they are
-    re-requested on every comparison. Thread-safe (lru_cache locks internally).
-    """
+    # memoized: a screen re-normalises the same query name once per candidate (50k+ times), so this collapses that to one computation
     if not name:
         return ""
     text = strip_accents(name).lower()
     cleaned = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in text)
     tokens = [t for t in cleaned.split() if t]
+    tokens = [t for t in tokens if t not in _TRANSLITERATION_PARTICLES] or tokens
     if drop_entity_noise:
         tokens = [t for t in tokens if t not in _ENTITY_NOISE] or tokens
     return " ".join(tokens)
@@ -120,7 +106,6 @@ def jaro(a: str, b: str) -> float:
     if matches == 0:
         return 0.0
 
-    # Count transpositions.
     transpositions = 0
     k = 0
     for i in range(len(a)):
@@ -155,20 +140,12 @@ def token_sort_ratio(a: str, b: str) -> float:
     return jaro_winkler(a_sorted, b_sorted)
 
 
-# A per-token pair must clear this to count as "the same name part". Tuned so
-# transliteration variants (Ahmed↔Ahmad, Mohammed↔Muhammad) still pair, while
-# unrelated parts (Adriss↔Hasan) do not.
+# tuned so transliteration variants (Ahmed<->Ahmad, Mohammed<->Muhammad) still pair, while unrelated parts do not
 _TOKEN_MATCH_FLOOR = 0.82
 
 
 def _token_alignment(q_tokens: list[str], c_tokens: list[str]) -> tuple[float, int]:
-    """Greedy best-pairing of two token lists.
-
-    Returns (summed_score_of_matched_pairs, matched_pair_count). Each query
-    token is matched to at most one candidate token (and vice versa), and only
-    pairs at or above `_TOKEN_MATCH_FLOOR` are counted — so a single shared name
-    part cannot, on its own, imply the whole names match.
-    """
+    # greedy best-pairing; each token matches at most one counterpart, so a single shared part can't imply the whole names match
     used: set[int] = set()
     total = 0.0
     pairs = 0
@@ -188,23 +165,7 @@ def _token_alignment(q_tokens: list[str], c_tokens: list[str]) -> tuple[float, i
 
 
 def similarity(query: str, candidate: str, *, entity: bool = False) -> float:
-    """Composite, token-aware similarity score used by the matching engine.
-
-    Name matching is done part-by-part rather than as one opaque string. This
-    prevents a shared first name (e.g. "Ahmad") from inflating the score of two
-    otherwise unrelated people ("Ahmad Adriss" vs "Ahmad Hasan Muhammad"), while
-    still rewarding transliteration variants and reordered name parts.
-
-    The score is the strongest of:
-      * a Dice-style token overlap  — 2·Σmatched / (|q|+|c|), penalising extra
-        unmatched parts on EITHER side;
-      * containment                 — matched / min(|q|,|c|), so a genuine
-        subset ("Putin" ⊂ "Vladimir Putin") still scores well;
-      * a whole-string Levenshtein floor, but only for single-token names, to
-        catch simple typos ("Putin" vs "Putyn").
-
-    Returns a value in [0, 1] rounded to 4 dp.
-    """
+    # token-aware, not one opaque string: prevents a shared first name (e.g. "Ahmad") from inflating unrelated people's score
     q = normalise(query, drop_entity_noise=entity)
     c = normalise(candidate, drop_entity_noise=entity)
     if not q or not c:
@@ -218,13 +179,7 @@ def similarity(query: str, candidate: str, *, entity: bool = False) -> float:
 
     dice = (2 * total) / (len(q_tokens) + len(c_tokens))
 
-    # Query-coverage rule (fixes the "one shared token = 100%" bug):
-    # containment may only lift the score when EVERY query token is matched —
-    # i.e. a deliberate partial search such as "Putin" -> "Vladimir Putin".
-    # When some query tokens go unmatched ("Nina Bianca Nailon" vs a lone
-    # "Bianca"), Dice governs, and each unmatched query token drags the score
-    # down proportionally. No single-token hit can ever reach 100% of a
-    # multi-token query.
+    # containment only lifts the score when EVERY query token matches (a deliberate partial search); otherwise Dice governs, fixing the "one shared token = 100%" bug
     if pairs == len(q_tokens):
         score = max(dice, total / len(q_tokens))
     else:

@@ -1,26 +1,8 @@
-/**
- * shared/api-client.js
- * Lightweight browser client for the Kilalanin Screening API.
- *
- * The frontend stores NO screening data or matching logic — it only sends the
- * analyst's search terms + configuration to the backend and renders whatever
- * the API returns. Auth token is kept in localStorage and attached as a Bearer
- * header on every request.
- *
- * Configure the API base URL by setting window.KILALA_API_BASE before this
- * script loads, or via the default below.
- */
+// Stores no screening data or matching logic — only sends the analyst's inputs to the backend and renders whatever it returns.
 (function (global) {
   "use strict";
 
-  // API base resolution:
-  //   1. explicit window.KILALA_API_BASE wins (set it to a remote API if the
-  //      frontend is hosted separately);
-  //   2. local static-dev server (port 5500) or file:// → talk to the dev API
-  //      on :8000;
-  //   3. otherwise → same-origin ("" = relative URLs). In production the
-  //      backend serves this UI, so the API is on the same host — no CORS, no
-  //      hardcoded domain to edit before deploying.
+  // Base URL: explicit window.KILALA_API_BASE wins; local dev server (:5500) / file:// talks to the dev API on :8000; otherwise same-origin, since production serves this UI from the API host (no CORS, no domain to hardcode).
   function resolveBase() {
     if (global.KILALA_API_BASE != null) return global.KILALA_API_BASE;
     const loc = global.location || {};
@@ -31,10 +13,7 @@
   const TOKEN_KEY = "kilalanin.token";
   const USER_KEY = "kilalanin.user";
 
-  // Public-demo sessions live in sessionStorage (per-tab, gone when the tab
-  // closes) so an abandoned tab can never resume a stale demo workspace — the
-  // next visit always starts pristine at the login page. Regular accounts keep
-  // using localStorage so "keep me logged in" behaves as before.
+  // Demo sessions live in sessionStorage (per-tab, gone when the tab closes) so an abandoned tab can never resume a stale demo workspace; regular accounts use localStorage so "keep me logged in" behaves as before.
   function getToken() {
     return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
   }
@@ -44,11 +23,7 @@
     if (token) store.setItem(TOKEN_KEY, token);
     if (user) store.setItem(USER_KEY, JSON.stringify(user));
   }
-  // Cleared on logout alongside the token/user, since they hold tenant-scoped
-  // compliance data (screened subject names, case ids) cached client-side —
-  // leaving them behind would let the next session on this browser see the
-  // previous analyst's activity. "kilalanin.theme" is a device display
-  // preference, not account data, so it survives logout.
+  // These hold tenant-scoped compliance data cached client-side, so they're cleared on logout too (unlike "kilalanin.theme", a device preference that survives).
   const SESSION_SCOPED_KEYS = [TOKEN_KEY, USER_KEY, "kilalanin.activity", "kilalanin.monitoring.default"];
   function clearSession() {
     SESSION_SCOPED_KEYS.forEach((k) => {
@@ -66,14 +41,7 @@
     }
   }
 
-  /**
-   * Pull a human-readable message out of a FastAPI error body.
-   *
-   * `detail` may be a plain string, a structured object (the batch guardrails
-   * return {error, message, limit_rows} so the UI can act on the code as well as
-   * show the text), or a 422 validation array. Without this, a structured detail
-   * renders to the analyst as "[object Object]".
-   */
+  // `detail` may be a plain string, a structured object (batch guardrails return {error, message, limit_rows}), or a 422 validation array — without this it renders to the analyst as "[object Object]".
   function errorMessage(data, status) {
     const d = data && data.detail;
     if (typeof d === "string") return d;
@@ -88,10 +56,7 @@
     return `Request failed (${status})`;
   }
 
-  /**
-   * Core fetch wrapper. Throws an Error with .status and .detail on failure so
-   * callers can drive their error UI.
-   */
+  // Throws an Error with .status and .detail on failure so callers can drive their error UI.
   async function request(path, { method = "GET", body, auth = true } = {}) {
     const headers = { "Content-Type": "application/json" };
     if (auth) {
@@ -141,7 +106,6 @@
     clearSession,
     isAuthenticated: () => !!getToken(),
 
-    // --- Auth ---
     _storeSession(res) {
       setSession(res.token, {
         email: res.email, name: res.display_name, role: res.role,
@@ -150,15 +114,20 @@
         company_status: res.company_status || null,
         is_system_admin: !!res.is_system_admin,
         demo: !!res.demo,
+        demo_unlimited: !!res.demo_unlimited,
       }, { ephemeral: !!res.demo });
       return res;
     },
-    /** Public: whether this deployment runs in demo mode (+ the credentials to
-     *  display on the login page — served from the server's environment). */
+    // Whether this deployment runs in demo mode, plus the credentials to show on the login page (served from the server's environment).
     demoConfig: () => request("/v1/auth/demo", { auth: false }),
     isDemo() {
       const u = getUser();
       return !!u && u.demo === true;
+    },
+    // True only for a session the backend flagged uncapped at login; never derivable client-side.
+    isDemoUnlimited() {
+      const u = getUser();
+      return !!u && u.demo === true && u.demo_unlimited === true;
     },
     async signup(payload) {
       const res = await request("/v1/auth/signup", { method: "POST", body: payload, auth: false });
@@ -192,13 +161,7 @@
       });
       return this._storeSession(res);
     },
-    /**
-     * End the session. Tells the server first — for a demo session that
-     * destroys the visitor's entire isolated workspace, resetting the app to
-     * pristine seeds — then drops the locally stored token/user either way.
-     * Returns a promise; callers should await (or .finally) before navigating
-     * so the server call isn't cancelled by the page unload.
-     */
+    // Tells the server first (for a demo session this destroys the visitor's whole isolated workspace) before dropping the local token/user; callers should await this before navigating so the server call isn't cancelled by page unload.
     async logout() {
       try {
         await request("/v1/auth/logout", { method: "POST" });
@@ -209,7 +172,6 @@
       }
     },
 
-    // --- Platform System (Super) Admin control plane ---
     requestCompanyAccess: (payload) =>
       request("/api/v1/system/companies/request", { method: "POST", body: payload, auth: false }),
     sysRequests: (status) =>
@@ -225,26 +187,17 @@
       }),
     sysMetrics: () => request("/api/v1/system/metrics"),
 
-    // --- Company administration (admin only) ---
     adminCompany: () => request("/v1/admin/company"),
     adminMembers: () => request("/v1/admin/members"),
     adminPending: () => request("/v1/admin/pending"),
     approveUser: (id) => request(`/v1/admin/users/${id}/approve`, { method: "POST" }),
     declineUser: (id) => request(`/v1/admin/users/${id}/decline`, { method: "POST" }),
 
-    // --- Screening ---
     screen: (payload) => request("/v1/screen", { method: "POST", body: payload }),
-    /** Queue a screening; returns {task_id}. Pair with awaitTask(). */
+    // Queue a screening; returns {task_id}. Pair with awaitTask().
     screenAsync: (payload) => request("/v1/screen/async", { method: "POST", body: payload }),
 
-    /**
-     * Run a screening as a background task, streaming real progress.
-     *
-     * onProgress({detail, percent}) receives the server's actual stage — what
-     * the engine is doing right now — so the HUD reports truth instead of a
-     * scripted animation. Falls back to the synchronous endpoint if this
-     * deployment predates /v1/screen/async.
-     */
+    // onProgress({detail, percent}) receives the server's actual stage so the HUD reports truth instead of a scripted animation; falls back to the sync endpoint if this deployment predates /v1/screen/async.
     async screenLive(payload, { onProgress } = {}) {
       let taskId;
       try {
@@ -263,20 +216,9 @@
         body: { records, with_narratives: withNarratives },
       }),
 
-    // --- Background tasks ---
-    /** Poll a single task's status. */
     getTask: (taskId) => request("/api/v1/tasks/" + encodeURIComponent(taskId)),
 
-    /**
-     * Poll a task until it reaches a terminal state.
-     *
-     * onProgress({status, detail, percent}) fires on every tick so a caller can
-     * drive a live HUD from real server-reported stages rather than a cosmetic
-     * timer. Resolves with the task's `result`; rejects on error/timeout.
-     *
-     * The server suggests its own poll cadence via `poll_after_ms` — it knows
-     * its load better than the client does.
-     */
+    // Resolves with the task's `result`; rejects on error/timeout. Poll cadence follows the server's own `poll_after_ms` hint rather than a fixed interval, since it knows its load better than the client does.
     async awaitTask(taskId, { onProgress, intervalMs = 1200, timeoutMs = 600000 } = {}) {
       const started = Date.now();
       let wait = intervalMs;
@@ -299,11 +241,7 @@
       }
     },
 
-    /**
-     * Submit a roster for background screening. Returns {task_id, total}; pair
-     * with awaitTask() for progress. Large rosters and narrative runs must use
-     * this rather than batchScreen(), which holds the request open.
-     */
+    // Large rosters and narrative runs must use this (paired with awaitTask()) rather than batchScreen(), which holds the request open.
     batchScreenAsync: (records, withNarratives = false) =>
       request("/v1/screen/batch/async", {
         method: "POST",
@@ -321,8 +259,7 @@
       let data = null;
       try { data = await resp.json(); } catch (_) { /* ignore */ }
       if (!resp.ok) {
-        // Guardrail rejections (file_too_large / too_many_rows / unreadable_file)
-        // arrive as a structured detail; surface the message, keep the code.
+        // Guardrail rejections (file_too_large / too_many_rows / unreadable_file) arrive as a structured detail; surface the message, keep the code.
         const e = new Error(errorMessage(data, resp.status));
         e.status = resp.status;
         e.detail = data;
@@ -340,7 +277,6 @@
         body: { status, note },
       }),
 
-    // --- Analyst workflow ---
     setDisposition: (caseId, disposition, justification, opts = {}) =>
       request(`/v1/cases/${encodeURIComponent(caseId)}/disposition`, {
         method: "POST",
@@ -359,7 +295,19 @@
     getDispositions: (caseId) =>
       request(`/v1/cases/${encodeURIComponent(caseId)}/dispositions`),
 
-    // --- Whitelist (Good Guy) ---
+    setGoogleDisposition: (caseId, disposition, justification, resultUrl, resultTitle) =>
+      request(`/v1/cases/${encodeURIComponent(caseId)}/google-disposition`, {
+        method: "POST",
+        body: {
+          disposition,
+          justification,
+          result_url: resultUrl,
+          result_title: resultTitle || null,
+        },
+      }),
+    getGoogleDispositions: (caseId) =>
+      request(`/v1/cases/${encodeURIComponent(caseId)}/google-dispositions`),
+
     addWhitelist: (subjectName, reason, entityId) =>
       request("/v1/whitelist", {
         method: "POST",
@@ -368,26 +316,20 @@
     listWhitelist: () => request("/v1/whitelist"),
     removeWhitelist: (id) => request(`/v1/whitelist/${id}`, { method: "DELETE" }),
 
-    // --- Audit ---
     listAudit: (limit = 100, resourceId) =>
       request(`/v1/audit?limit=${limit}` + (resourceId ? `&resource_id=${resourceId}` : "")),
     verifyAudit: () => request("/v1/audit/verify"),
     addNote: (resourceId, note) =>
       request("/v1/audit/note", { method: "POST", body: { resource_id: resourceId, note } }),
 
-    // --- Monitoring ---
     scheduleMonitoring: (payload) =>
       request("/v1/monitoring/schedule", { method: "POST", body: payload }),
     listMonitoring: () => request("/v1/monitoring"),
 
-    // --- Adverse media (live, async job) ---
     mediaSubmit: (name, caseId, limit = 8) =>
       request("/v1/media", { method: "POST", body: { name, case_id: caseId || null, limit } }),
     mediaPoll: (jobId) => request("/v1/media/" + encodeURIComponent(jobId)),
-    /**
-     * Submit a media screen and poll until done. Calls onProgress(status) as it
-     * transitions queued → running → done. Resolves with the classified result.
-     */
+    // Calls onProgress(status) as the job transitions queued → running → done; resolves with the classified result.
     async mediaScreen(name, caseId, { limit = 8, onProgress, intervalMs = 1500, timeoutMs = 45000 } = {}) {
       const { job_id } = await this.mediaSubmit(name, caseId, limit);
       const started = Date.now();
@@ -402,26 +344,20 @@
       }
     },
 
-    // --- Open-source intelligence tabs ---
     googleSearch: (name, caseId, limit = 8) =>
       request("/v1/search/google", { method: "POST", body: { name, case_id: caseId || null, limit } }),
     aiSearch: (payload) => request("/v1/search/ai", { method: "POST", body: payload }),
 
-    // --- Live activity feed ---
     getActivity: (limit = 25) => request(`/v1/activity?limit=${limit}`),
 
-    // --- Monitoring toggle (continuous monitoring switch) ---
     setMonitoring: (monId, active) =>
       request(`/v1/monitoring/${encodeURIComponent(monId)}/pause?active=${active ? "true" : "false"}`, { method: "POST" }),
 
-    // --- Analytics ---
     getAnalytics: (period = "all") => request(`/v1/analytics?period=${encodeURIComponent(period)}`),
 
-    // --- Settings ---
     getSettings: () => request("/v1/settings"),
     updateSettings: (patch) => request("/v1/settings", { method: "PATCH", body: patch }),
 
-    // --- Reports ---
     reportUrl: (caseId) => `${BASE}/v1/reports/${encodeURIComponent(caseId)}/pdf`,
     /** Render the four-PDF dossier server-side; returns {folder, zip_name, files:[{name,b64}]}. */
     reportBundle: (caseId, google, ai) =>

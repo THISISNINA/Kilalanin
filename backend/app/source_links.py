@@ -1,17 +1,8 @@
-"""
-Direct links to official sanction / watchlist sources.
-
-When a match is found we surface a link to the originating list so an analyst
-can open the authoritative profile and see *why* a name is listed. Deep-linking
-schemes differ per publisher and change often, so we link to the official,
-stable search / consolidated-list landing page for each source and show the
-listing reference alongside it. Returns None for unknown sources.
-"""
+# Direct links to official sanction/watchlist sources so an analyst can open the authoritative profile behind a match.
 
 from __future__ import annotations
 
-# Matched against a lower-cased `source` string via substring test, longest
-# (most specific) key first.
+# matched against a lower-cased `source` string via substring test, longest (most specific) key first
 _SOURCE_LINKS = {
     "ofac": "https://sanctionssearch.ofac.treas.gov/",
     "eu consolidated": "https://www.sanctionsmap.eu/#/main",

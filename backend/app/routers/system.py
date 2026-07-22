@@ -37,8 +37,6 @@ from ..security import hash_password
 router = APIRouter(prefix="/api/v1/system", tags=["system-admin"])
 
 
-# ── Schemas ──────────────────────────────────────────────────────────────────
-
 class TenantRequestIn(BaseModel):
     requested_name: str = Field(min_length=1, max_length=200)
     contact_email: EmailStr
@@ -50,8 +48,6 @@ class ToggleStatusIn(BaseModel):
     # Optional explicit target; when omitted the endpoint flips active<->suspended.
     status: str | None = Field(default=None, pattern="^(active|suspended)$")
 
-
-# ── Public: request company access ───────────────────────────────────────────
 
 @router.post("/companies/request", status_code=201)
 def request_access(body: TenantRequestIn):
@@ -73,8 +69,6 @@ def request_access(body: TenantRequestIn):
     }
 
 
-# ── System Admin: request queue ──────────────────────────────────────────────
-
 @router.get("/companies/requests", dependencies=[Depends(require_system_admin)])
 def list_requests(status: str | None = None):
     return {"items": db.list_tenant_requests(status)}
@@ -89,12 +83,7 @@ def _registration_link(request: Request, token: str) -> str:
 @router.post("/companies/approve/{request_id}")
 def approve_request(request_id: int, http_request: Request,
                     sysadmin: dict = Depends(require_system_admin)):
-    """Provision a tenant from a pending request:
-      1. create the Company (honouring the requester's preferred id/code),
-      2. mint a cryptographically secure activation token,
-      3. create the designated Company Admin account (contact email), and
-      4. yield a single-use registration link (also emailed if SMTP is set up).
-    """
+    """Provision a tenant from a pending request: create the Company, mint an activation token, create the Company Admin account, and return a single-use registration link (also emailed if SMTP is set up)."""
     req = db.get_tenant_request(request_id)
     if not req:
         raise HTTPException(status_code=404, detail="Request not found.")
@@ -160,8 +149,6 @@ def reject_request(request_id: int, sysadmin: dict = Depends(require_system_admi
     return {"success": True, "request": updated}
 
 
-# ── System Admin: tenant management ──────────────────────────────────────────
-
 @router.get("/companies", dependencies=[Depends(require_system_admin)])
 def list_companies():
     """Platform metadata only: tenant name, status and onboarded-user counts."""
@@ -174,9 +161,7 @@ def toggle_status(company_id: str, body: ToggleStatusIn | None = None,
     """Suspend or reactivate an entire company. Suspension blocks access for every
     user matching that company_id immediately (enforced in deps.require_active)."""
     if is_system_tenant(company_id):
-        # Not a customer tenant — and suspending it would lock every Super Admin
-        # out of this very console. Reject cleanly rather than 500 on the
-        # ValueError the db layer raises as its last line of defence.
+        # Not a customer tenant — suspending it would lock every Super Admin out of this very console.
         raise HTTPException(
             status_code=400,
             detail="The reserved platform tenant cannot be suspended or reactivated.",
@@ -193,8 +178,6 @@ def toggle_status(company_id: str, body: ToggleStatusIn | None = None,
         "id": updated["id"], "name": updated["name"], "status": updated["status"]}}
 
 
-# ── System Admin: platform analytics + health ────────────────────────────────
-
 @router.get("/metrics", dependencies=[Depends(require_system_admin)])
 def metrics():
     """Aggregate platform analytics + local AI engine health. No client data."""
@@ -202,7 +185,7 @@ def metrics():
     source_names = {s.key: s.name for s in BULK_SOURCES}
     sync_status = [
         {**row, "name": source_names.get(row["source"], row["source"])}
-        for row in db.sync_status_by_source()
+        for row in db.sync_status_by_source(set(source_names.values()))
     ]
     return {
         "platform": m,

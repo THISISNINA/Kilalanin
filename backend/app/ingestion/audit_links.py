@@ -1,17 +1,4 @@
-"""
-Link & endpoint auditor.
-
-Runs a real HTTP reachability check against every configured ingestion source
-(sanctions bulk lists, criminal APIs, and a sample of regulator domains) and
-prints a status report. Use this to verify links are functional and spot
-deprecated endpoints — this is the live check the design doc calls for, and it
-must be run from an environment with outbound network access.
-
-    python3 -m app.ingestion.audit_links            # all sources
-    python3 -m app.ingestion.audit_links --sanctions
-
-Returns a non-zero exit code if any source is unreachable, so it can gate CI.
-"""
+"""Live HTTP reachability check against every configured ingestion source; exits non-zero if any source is unreachable, so it can gate CI."""
 
 from __future__ import annotations
 
@@ -26,8 +13,7 @@ TIMEOUT = 20
 
 
 def check(url: str, method: str = "HEAD") -> tuple[int | str, str]:
-    """Return (status_code_or_error, note). Falls back to a ranged GET when the
-    server rejects HEAD (many gov endpoints do)."""
+    """Return (status_code_or_error, note); falls back to a ranged GET when the server rejects HEAD (many gov endpoints do)."""
     req = urllib.request.Request(url, method=method, headers={
         "User-Agent": "Kilalanin-Screening/1.0 (link-audit)",
         "Range": "bytes=0-0",

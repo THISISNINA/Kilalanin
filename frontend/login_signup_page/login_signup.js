@@ -1,15 +1,9 @@
-/* ─────────────────────────────────────────
-   Kilalanin Auth – login_signup.js
-───────────────────────────────────────── */
-
 (() => {
   'use strict';
 
-  /* ── Helpers ── */
   const $ = (sel, ctx = document) => ctx.querySelector(sel);
   const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
 
-  /* ── Elements ── */
   const tabLogin  = $('#tab-login');
   const tabSignup = $('#tab-signup');
   const indicator = $('.auth-tabs__indicator');
@@ -19,17 +13,12 @@
   const signupForm  = $('#signup-form');
   const toast       = $('#toast');
 
-  /* ────────────────────────────────────────
-     TAB SWITCHING
-  ──────────────────────────────────────── */
   function positionIndicator(activeBtn) {
     if (!activeBtn || !indicator) return;
     indicator.style.width  = activeBtn.offsetWidth + 'px';
     indicator.style.transform = `translateX(${activeBtn.offsetLeft - activeBtn.parentElement.children[0].offsetLeft}px)`;
   }
 
-  // Public demo mode (set once the backend confirms it): sign-ups are disabled
-  // and any attempt is bounced back to the login tab with an explanatory toast.
   let demoMode = false;
 
   function switchTab(to) {
@@ -49,40 +38,32 @@
 
     positionIndicator(isLogin ? tabLogin : tabSignup);
 
-    // Reset forms & errors on switch
     clearErrors(loginForm);
     clearErrors(signupForm);
   }
 
-  // Robust indicator initialization 
   function initIndicator() {
     const active = tabLogin.getAttribute('aria-selected') === 'true' ? tabLogin : tabSignup;
     positionIndicator(active);
   }
 
-  // Run as soon as DOM layout structures are ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initIndicator);
   } else {
     initIndicator();
   }
 
-  // Re-align slider tracking on window resize
   window.addEventListener('resize', initIndicator);
 
   tabLogin.addEventListener('click',  () => switchTab('login'));
   tabSignup.addEventListener('click', () => switchTab('signup'));
 
-  // Switch via inline link buttons ("Sign up free" / "Log in")
   $$('.link-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       switchTab(btn.dataset.switch);
     });
   });
 
-  /* ────────────────────────────────────────
-     PASSWORD VISIBILITY TOGGLE
-  ──────────────────────────────────────── */
   $$('.field__eye').forEach(btn => {
     btn.addEventListener('click', () => {
       const input = document.getElementById(btn.dataset.target);
@@ -93,9 +74,6 @@
     });
   });
 
-  /* ────────────────────────────────────────
-     PASSWORD STRENGTH METER
-  ──────────────────────────────────────── */
   const strengthBar = $('#strength-bar');
   const signupPwd   = $('#signup-password');
 
@@ -115,9 +93,6 @@
     strengthBar.className = 'password-strength' + (score ? ` strength-${score}` : '');
   });
 
-  /* ────────────────────────────────────────
-     VALIDATION
-  ──────────────────────────────────────── */
   function setError(inputEl, errEl, msg) {
     if (msg) {
       inputEl.classList.add('is-error');
@@ -137,7 +112,6 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
   }
 
-  /* Login Verification */
   function validateLogin() {
     const email = $('#login-email');
     const pwd   = $('#login-password');
@@ -160,7 +134,6 @@
     return ok;
   }
 
-  /* Sign up Verification */
   function validateSignup() {
     const first   = $('#signup-first');
     const last    = $('#signup-last');
@@ -203,7 +176,6 @@
     return ok;
   }
 
-  /* Live validation on blur */
   ['login-email','login-password'].forEach(id => {
     const el = document.getElementById(id);
     el && el.addEventListener('blur', validateLogin);
@@ -213,9 +185,6 @@
     el && el.addEventListener('blur', validateSignup);
   });
 
-  /* ────────────────────────────────────────
-     TOAST
-  ──────────────────────────────────────── */
   let toastTimer;
   function showToast(msg, type = 'default') {
     clearTimeout(toastTimer);
@@ -226,9 +195,6 @@
     }, 3200);
   }
 
-  /* ────────────────────────────────────────
-     LOADING STATE
-  ──────────────────────────────────────── */
   function setLoading(btn, loading) {
     btn.disabled = loading;
     if (loading) {
@@ -239,9 +205,6 @@
     }
   }
 
-  /* ────────────────────────────────────────
-     PENDING-APPROVAL LOCK SCREEN
-  ──────────────────────────────────────── */
   const pendingScreen = $('#pending-screen');
   let pendingPoll = null;
 
@@ -255,7 +218,6 @@
   }
 
   function showPending(res) {
-    // Reveal the locked greeting and quietly poll for approval.
     $('.auth-shell').classList.add('is-locked');
     pendingScreen.classList.add('pending-lock--visible');
     pendingScreen.setAttribute('aria-hidden', 'false');
@@ -292,9 +254,6 @@
     window.location.reload();
   });
 
-  /* ────────────────────────────────────────
-     FORM SUBMISSION
-  ──────────────────────────────────────── */
   const SCREENING_URL = '../dashboard_page/dashboard.html';
   const SYSTEM_URL = '../system_admin_page/system_admin.html';
 
@@ -315,7 +274,6 @@
     }
   }
 
-  /* ── Request company access ── */
   const requestScreen = $('#request-screen');
   function showRequest() {
     $('.auth-shell').classList.add('is-locked');
@@ -359,7 +317,6 @@
     }
   });
 
-  /* ── Activate an invited Company Admin account (?activate=<token>) ── */
   const activateScreen = $('#activate-screen');
   const activateToken = new URLSearchParams(window.location.search).get('activate');
   if (activateToken) {
@@ -389,10 +346,7 @@
     }
   });
 
-  /* ── Public demo mode ──
-     Ask the backend whether this deployment is the public demo. If so, surface
-     the demo credentials (served from the server's environment — never
-     hardcoded here) and remove every sign-up affordance. */
+  // Ask the backend whether this deployment is the public demo; if so, surface demo credentials (from server env, never hardcoded here) and remove sign-up affordances.
   (async () => {
     let cfg;
     try {
@@ -403,11 +357,17 @@
     if (!cfg || !cfg.demo_mode) return;
     demoMode = true;
 
-    // Populate + reveal the credentials card.
     $('#demo-email').textContent = cfg.email;
     $('#demo-password').textContent = cfg.password;
     if (cfg.screen_limit != null) $('#demo-limit').textContent = cfg.screen_limit;
     $('#demo-banner').hidden = false;
+
+    // Since this is a demo, an account is provided — pre-fill the credentials so a
+    // visitor can just hit "Log in" without hunting for/typing them. The button below
+    // stays as a manual re-fill in case the visitor edits the fields.
+    $('#login-email').value = cfg.email;
+    $('#login-password').value = cfg.password;
+    clearErrors(loginForm);
 
     $('#demo-fill').addEventListener('click', () => {
       $('#login-email').value = cfg.email;
@@ -416,8 +376,7 @@
       $('#login-password').focus();
     });
 
-    // Remove sign-up affordances: the tab and the "Don't have an account?"
-    // switch. Deep links / stray clicks are additionally caught in switchTab().
+    // Deep links / stray clicks past this point are still caught in switchTab().
     tabSignup.style.display = 'none';
     $$('.link-btn[data-switch="signup"]').forEach(btn => {
       const p = btn.closest('.auth-form__switch');
@@ -427,8 +386,7 @@
     initIndicator();
   })();
 
-  // If a still-pending session lands back here, show the lock immediately.
-  // A live system-admin session is bounced straight to the platform console.
+  // A still-pending session lands back here and shows the lock; a live system-admin session is bounced straight to the platform console.
   if (!activateToken && KilalaninAPI.isAuthenticated()) {
     if (KilalaninAPI.isSystemAdmin()) {
       goToSystemAdmin();
@@ -483,9 +441,6 @@
     }
   });
 
-  /* ────────────────────────────────────────
-     KEYBOARD ACCESSIBILITY
-  ──────────────────────────────────────── */
   [tabLogin, tabSignup].forEach(btn => {
     btn.addEventListener('keydown', e => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {

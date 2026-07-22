@@ -1,23 +1,4 @@
-"""
-Fault-tolerant ingestion orchestrator (the "local staging cache" pipeline).
-
-Screening always runs against the local database cache — never against a live
-agency site. This module is what keeps that cache fresh, safely:
-
-  download → local staging file → parse → validate → dated snapshot → delta-apply
-
-Fail-safe guarantees (the system must never wipe the cache or halt screening
-because a download failed):
-
-  * Network error / timeout / HTTP error  -> logged, cache left untouched.
-  * Empty or unparseable download          -> logged, cache left untouched.
-  * Suspicious shrink (a populated source  -> logged as an alert, NOT applied,
-    drops below SUSPICIOUS_SHRINK_RATIO)       cache left untouched.
-
-Only a successfully downloaded, parsed, non-empty, sane snapshot is delta-
-applied. Every attempt (ok / error / partial / skipped) is recorded in
-`ingestion_runs`, which drives the dashboard's "last successful sync" health.
-"""
+"""Fault-tolerant ingestion orchestrator: download -> staging file -> parse -> validate -> snapshot -> delta-apply; any network/parse failure or suspicious shrink leaves the cache untouched so screening never runs against corrupted or incomplete data."""
 
 from __future__ import annotations
 
@@ -38,7 +19,9 @@ from .sources import BULK_SOURCES, Source
 log = logging.getLogger("kilalanin.ingest")
 
 _UA = {
-    "User-Agent": "Mozilla/5.0 (compatible; Kilalanin-Screening/1.0)",
+    # Honest, identifying UA (no browser-spoofing) so a government host's logs can see
+    # exactly what's polling it and why — good citizenship for public open-data feeds.
+    "User-Agent": "Kilalanin-Compliance-Screening/1.0 (+AML/KYC watchlist ingestion)",
     "Accept": "*/*",
 }
 
@@ -75,13 +58,32 @@ def normalize_record(
     return entity, names
 
 
-def _download(url: str, dest, timeout: int = 90) -> int:
-    """Stream a source to a local staging file. Returns bytes written."""
+def _download(
+    url: str, dest, *, timeout: int = 90,
+    etag: str | None = None, last_modified: str | None = None,
+) -> tuple[int, bool, object]:
+    """Stream a source to a local staging file. Returns (bytes_written, not_modified, response_headers).
+
+    Sends If-None-Match / If-Modified-Since when a prior ETag/Last-Modified is known, so a
+    host that hasn't changed the file since our last successful sync only has to answer a
+    cheap 304 rather than re-serve the whole feed (polite, bandwidth-friendly polling).
+    """
     config.STAGING_DIR.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers=_UA)
-    with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as fh:  # noqa: S310
-        shutil.copyfileobj(resp, fh)
-    return dest.stat().st_size
+    headers = dict(_UA)
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            with open(dest, "wb") as fh:
+                shutil.copyfileobj(resp, fh)
+            return dest.stat().st_size, False, resp.headers
+    except urllib.error.HTTPError as exc:
+        if exc.code == 304:
+            return 0, True, {}
+        raise
 
 
 def _snapshot(src_key: str, staging_path) -> None:
@@ -100,21 +102,28 @@ def ingest_source(src: Source) -> dict:
     started = _now()
     parser = REGISTRY.get(src.fmt)
     if parser is None:
-        db.record_ingestion(src.name, "partial", 0,
-                            f"No parser for format '{src.fmt}' — source registered, cache untouched.",
-                            started, _now())
+        msg = f"NO_PARSER_REGISTERED: format '{src.fmt}' has no parser — source registered, cache untouched."
+        log.warning("[%s] %s", src.name, msg)
+        db.record_ingestion(src.name, "partial", 0, msg, started, _now())
         return {"source": src.name, "status": "partial", "records": 0}
 
     staging = config.STAGING_DIR / f"{src.key}.raw"
-    # Retry the download+parse cycle with exponential backoff before recording
-    # the source as "error" for the day. Each attempt re-downloads, so a
-    # truncated/garbled payload gets a fresh chance, not a doomed re-parse.
+    cache_meta = db.get_source_sync_meta(src.key) or {}
+    # Each retry re-downloads (not just re-parses), so a truncated/garbled payload gets a fresh chance.
     attempts = config.INGEST_MAX_ATTEMPTS
     rows: list[dict] = []
     size = 0
+    not_modified = False
+    resp_headers: object = {}
     for attempt in range(1, attempts + 1):
         try:
-            size = _download(src.url, staging)
+            size, not_modified, resp_headers = _download(
+                src.url, staging,
+                etag=cache_meta.get("etag"), last_modified=cache_meta.get("last_modified"),
+            )
+            if not_modified:
+                rows = []
+                break
             raw = staging.read_bytes()
             rows = parser(raw)
             if not rows:
@@ -130,16 +139,22 @@ def ingest_source(src: Source) -> dict:
                         src.name, kind, attempt, attempts, delay, failure)
             time.sleep(delay)
     else:
-        # All attempts exhausted: keep screening on the existing snapshot.
-        log.warning("[%s] %s failed after %d attempts — cache preserved: %s",
-                    src.name, kind, attempts, failure)
-        db.record_ingestion(src.name, "error", 0,
-                            f"{kind} failed after {attempts} attempts: {failure}", started, _now())
+        msg = f"SYNC ERROR: {kind} failed after {attempts} attempts: {failure}"
+        log.warning("[%s] %s — cache preserved", src.name, msg)
+        db.record_ingestion(src.name, "error", 0, msg, started, _now())
         return {"source": src.name, "status": "error", "records": 0, "preserved": True,
                 "error": str(failure), "attempts": attempts}
 
-    # Suspicious-shrink guard: a populated source that suddenly collapses is
-    # almost always a truncated/failed download, not a mass delisting.
+    if not_modified:
+        # Conditional GET came back 304 — upstream confirmed nothing changed, so the
+        # existing cache is already current; no parse/delta work is needed this cycle.
+        records = len(db.source_hashes(src.name))
+        db.record_ingestion(src.name, "ok", records,
+                            "Not modified since last sync (HTTP 304) — cache already current.",
+                            started, _now())
+        return {"source": src.name, "status": "ok", "records": records, "not_modified": True}
+
+    # Suspicious-shrink guard: a populated source that suddenly collapses is almost always a truncated/failed download, not a mass delisting.
     prev = len(db.source_hashes(src.name))
     if prev > 100 and len(rows) < prev * config.SUSPICIOUS_SHRINK_RATIO:
         msg = f"refused: {len(rows)} rows vs {prev} stored (<{config.SUSPICIOUS_SHRINK_RATIO:.0%}) — cache preserved."
@@ -160,6 +175,9 @@ def ingest_source(src: Source) -> dict:
     ]
     summary = delta.apply_delta(src.name, incoming)
     _snapshot(src.key, staging)
+    db.set_source_sync_meta(
+        src.key, etag=resp_headers.get("ETag"), last_modified=resp_headers.get("Last-Modified"),
+    )
     db.record_ingestion(
         src.name, "ok", len(incoming),
         f"Delta +{summary['added']} -{summary['removed']} ~{summary['updated']} "

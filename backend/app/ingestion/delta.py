@@ -1,18 +1,4 @@
-"""
-Delta processing for hourly watchlist refreshes.
-
-Instead of blindly re-writing every row each cycle, we hash each source record
-and diff the incoming set against what is already stored for that source:
-
-  * added     – ids present now but not before        -> upsert
-  * updated   – ids present before, but hash changed   -> upsert
-  * removed   – ids present before, absent now         -> delete (delisting)
-  * unchanged – ids present with identical hash         -> skipped (no write)
-
-This keeps the hourly job cheap (only writes changes) and produces an auditable
-add/remove/update count per source, which is important for delisting handling
-(a party removed from a sanctions list must stop matching).
-"""
+"""Delta processing for hourly watchlist refreshes: hashes each incoming record and diffs against the stored set so only added/updated/removed rows are written (removed = delisting, must stop matching)."""
 
 from __future__ import annotations
 
@@ -23,11 +9,7 @@ from .. import db
 
 
 def record_hash(entity: dict, names: list[dict]) -> str:
-    """Stable SHA-256 of the fields that define a watchlist record.
-
-    Excludes volatile columns (ingested_at) so an unchanged source record hashes
-    identically across runs.
-    """
+    """Stable SHA-256 of the fields that define a record; excludes volatile columns (ingested_at) so an unchanged record hashes identically across runs."""
     material = {
         "id": entity["id"],
         "category": entity["category"],
@@ -50,7 +32,7 @@ def record_hash(entity: dict, names: list[dict]) -> str:
 def apply_delta(source: str, incoming: list[tuple[dict, list[dict]]]) -> dict:
     """Diff `incoming` (entity, names) records against the stored set for a
     source and apply only the changes. Returns a summary dict."""
-    stored = db.source_hashes(source)          # {id: hash}
+    stored = db.source_hashes(source)
     incoming_ids: set[str] = set()
     added = updated = unchanged = 0
 

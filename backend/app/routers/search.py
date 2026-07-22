@@ -13,15 +13,27 @@ Both are advisory: nothing here sets a disposition. Every call is audited.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import db
+from .. import config, db, ratelimit
 from ..ai import ai_search_intelligence
 from ..deps import require_active
 from ..web_search import google_search
 
 router = APIRouter(prefix="/v1/search", tags=["intelligence"])
+
+
+def _throttle_search(user: dict) -> None:
+    # Per-account: an authenticated session (or a leaked token) must not be able to spam
+    # these tabs to burn NEWS_API_KEY quota or the AI engine's rate limit, same rationale
+    # as the login throttle in auth.py / the screening throttle in screen.py.
+    try:
+        ratelimit.check("search:acct", user["email"],
+                        config.SEARCH_RATE_LIMIT_PER_ACCOUNT, config.SEARCH_RATE_LIMIT_WINDOW)
+    except ratelimit.RateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc),
+                            headers={"Retry-After": str(exc.retry_after)}) from exc
 
 
 class GoogleIn(BaseModel):
@@ -52,6 +64,7 @@ class AiSearchIn(BaseModel):
 
 @router.post("/google")
 def google(body: GoogleIn, user: dict = Depends(require_active)):
+    _throttle_search(user)
     res = google_search(body.name, limit=body.limit)
     db.append_audit(
         action="GOOGLE_SEARCH", actor=user["name"], resource_type="search",
@@ -63,6 +76,7 @@ def google(body: GoogleIn, user: dict = Depends(require_active)):
 
 @router.post("/ai")
 def ai_search(body: AiSearchIn, user: dict = Depends(require_active)):
+    _throttle_search(user)
     dossier = ai_search_intelligence(
         body.name,
         matches=[m.model_dump() for m in body.matches],

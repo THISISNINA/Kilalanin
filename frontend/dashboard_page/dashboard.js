@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  /* ───────────────────────── Utilities ───────────────────────── */
+  // Utilities
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const API = window.KilalaninAPI;
@@ -54,14 +54,17 @@
     return fmtDate(raw);
   }
 
-  /* ───────────────────────── Modal (justification / confirm) ─────────────────────────
-     Promise-based. Resolves with the entered text (justification mode), true
-     (confirm mode), or null on cancel. Replaces window.prompt for a clean,
-     on-brand mandatory-input experience. */
-  function openModal({ title, body, confirmText = "Confirm", danger = false, input = null }) {
+  // promise-based modal: resolves with the entered text, {status, reason} when statusOptions is set,
+  // true (confirm), or null (cancel) — replaces window.prompt
+  function openModal({ title, body, confirmText = "Confirm", danger = false, input = null, statusOptions = null }) {
     return new Promise((resolve) => {
       const overlay = $("#modalOverlay");
       const card = $("#modalCard");
+      const statusHtml = statusOptions
+        ? `<select class="modal-input" id="modalStatus">
+             ${statusOptions.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("")}
+           </select>`
+        : "";
       const inputHtml = input
         ? `<textarea class="modal-input" id="modalInput" rows="3" placeholder="${escapeHtml(input.placeholder || "")}"></textarea>
            <span class="modal-err" id="modalErr" hidden>${escapeHtml(input.error || "This field is required.")}</span>`
@@ -69,6 +72,7 @@
       card.innerHTML = `
         <h3 class="modal-title">${escapeHtml(title)}</h3>
         ${body ? `<p class="modal-body">${body}</p>` : ""}
+        ${statusHtml}
         ${inputHtml}
         <div class="modal-actions">
           <button class="btn btn-ghost" data-modal-cancel>Cancel</button>
@@ -77,6 +81,7 @@
       overlay.hidden = false;
       requestAnimationFrame(() => overlay.classList.add("show"));
       const field = $("#modalInput");
+      const statusField = $("#modalStatus");
       if (field) setTimeout(() => field.focus(), 60);
 
       function done(val) {
@@ -93,7 +98,7 @@
             field.classList.add("invalid");
             return;
           }
-          done(v);
+          done(statusOptions ? { status: statusField.value, reason: v } : v);
         } else {
           done(true);
         }
@@ -132,8 +137,8 @@
   /* Three-tier risk model (CLAUDE.md §3). CRITICAL is deprecated: any legacy
      value still arriving from old data or an LLM response folds into HIGH. */
   const RISK_HEX = {
-    HIGH: "#ea580c", MEDIUM: "#ca8a04",
-    LOW: "#2563eb", CLEAR: "#16a34a",
+    HIGH: "#C82333", MEDIUM: "#E0A800",
+    LOW: "#0056B3", CLEAR: "#218838",
   };
   function normRisk(level) {
     const l = String(level || "").toUpperCase();
@@ -153,9 +158,7 @@
      container hosting the check panels (the Case Management detail view). */
   const osint = { result: null, google: null, ai: null, googleLoading: false, aiLoading: false, root: null };
 
-  /* ───────────────────────── Country data ─────────────────────────
-     Complete ISO-3166-1 registry (all officially assigned alpha-2 codes),
-     rendered alphabetically by name in the combobox. */
+  // complete ISO-3166-1 registry, rendered alphabetically by name in the combobox
   const COUNTRIES = [
     ["AF","Afghanistan"],["AX","Åland Islands"],["AL","Albania"],["DZ","Algeria"],["AS","American Samoa"],
     ["AD","Andorra"],["AO","Angola"],["AI","Anguilla"],["AQ","Antarctica"],["AG","Antigua and Barbuda"],
@@ -214,9 +217,7 @@
     return code.replace(/./g, (c) => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65));
   }
 
-  /* ───────────────────────── Searchable country combobox ─────────────────────────
-     Custom accessible dropdown with an inline filter. Registered by name so forms
-     can read the chosen ISO code back out. */
+  // custom accessible dropdown with an inline filter; registered by name so forms can read the chosen ISO code back out
   const comboRegistry = {};
 
   function mountCountry(container, name) {
@@ -297,8 +298,7 @@
     };
   }
 
-  /* ───────────────────────── Smart DOB picker ─────────────────────────
-     Calendar with month + year quick-jump dropdowns and future dates blocked. */
+  // calendar with month + year quick-jump dropdowns and future dates blocked
   const dobRegistry = {};
   const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
@@ -423,7 +423,7 @@
     };
   }
 
-  /* ───────────────────────── Watchlist tags · Match Mode · Monitoring ───────────────────────── */
+  // Watchlist tags · Match Mode · Monitoring
   const MON_DEFAULT_KEY = "kilalanin.monitoring.default";
   function monitoringDefault() {
     return localStorage.getItem(MON_DEFAULT_KEY) === "1";
@@ -467,7 +467,7 @@
     return (opt && opt.dataset.modeVal) || "fuzzy";
   }
 
-  /* ───────────────────────── Navigation / router ───────────────────────── */
+  // Navigation / router
   const VIEW_META = {
     workspace: ["Screening Tool", "Run a new sanctions, PEP & adverse-media check"],
     cases: ["Case Management", "Audit ledger of all historical screenings"],
@@ -511,7 +511,7 @@
     });
   }
 
-  /* ───────────────────────── Sidebar + theme ───────────────────────── */
+  // Sidebar + theme
   function openSidebar() {
     $("#sidebar").classList.add("open");
     $("#sidebarOverlay").classList.add("active");
@@ -546,18 +546,19 @@
       const initials = user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
       if (initials) $("#avatar").textContent = initials;
     }
+    if (API && API.isDemoUnlimited && API.isDemoUnlimited()) {
+      $("#unlimitedBadge").hidden = false;
+    }
 
     $("#logoutBtn").addEventListener("click", async () => {
-      // Await the server-side logout (it destroys a demo session's isolated
-      // workspace) so navigating away doesn't cancel the request in flight.
+      // awaited so navigating away doesn't cancel a demo session's workspace-destroying logout request in flight
       if (API && API.logout) await API.logout();
-      // .replace (not .href): drops this page from history so the back
-      // button can't return to a bfcache snapshot of the authenticated shell.
+      // .replace (not .href): drops this page from history so back can't return to a bfcache snapshot of the authenticated shell
       window.location.replace("../login_signup_page/login_signup.html");
     });
   }
 
-  /* ───────────────────────── Workspace: tabs ───────────────────────── */
+  // Workspace: tabs
   function initTabs() {
     $$(".tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -574,7 +575,7 @@
     });
   }
 
-  /* ───────────────────────── Field validation helpers ───────────────────────── */
+  // Field validation helpers
   function markInvalid(input) {
     input.closest("[data-field]").classList.add("invalid");
   }
@@ -590,7 +591,7 @@
     });
   }
 
-  /* ───────────────────────── Results rendering ───────────────────────── */
+  // Results rendering
 
   /* Consolidated loading indicator (#2). A single cycling status line beside a
      thin linear progress bar — the multi-line retro terminal is retired.
@@ -650,18 +651,15 @@
     const now = $("#hudNow");
     if (!now) return; // loader not on screen (e.g. batch panel) — nothing to drive
     stopLoadingHud();
-    // Server stages carry emoji prefixes from the terminal era — strip them so
-    // the single-line indicator stays typographically clean.
+    // server stages carry emoji prefixes from the terminal era — strip them for a clean single-line indicator
     const text = String(detail || "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
     if (text) now.textContent = text;
-    // Drive the progress bar off the real percentage when the task reports one.
     const bar = document.querySelector(".hud-progress > span");
     if (bar && typeof percent === "number" && percent > 0) {
       bar.style.animation = "none";
       bar.style.width = Math.max(2, Math.min(100, percent)) + "%";
     }
-    // Live dossier draft: the local LLM's tokens stream in via `partial` while
-    // a narrative is being written. An empty string closes the pane (next hit).
+    // the local LLM's tokens stream in via `partial` while a narrative is drafted; an empty string closes the pane
     const stream = $("#hudStream");
     if (stream && typeof partial === "string") {
       if (partial) {
@@ -728,7 +726,7 @@
     return `<div class="match-meta">${body}${link}</div>`;
   }
 
-  /* ── Quick Summary Bar (#2): immediate at-a-glance verdict ── */
+  // Quick Summary Bar (#2): immediate at-a-glance verdict
   function summaryBar(result) {
     const hasHits = result.hit_count > 0;
     const why = hasHits
@@ -749,11 +747,11 @@
       </div>`;
   }
 
-  /* ── Compact accordion match row (#1) ── */
+  // Compact accordion match row (#1)
   const DIRECT_CUTOFF = 95; // >= 95% match% => "Direct Name Match", else Fuzzy
   function compactRow(m, idx) {
-    const tier = m.source_list_tier
-      ? `<span class="tier-badge" title="${escapeHtml(m.tier_label || "")}">T${m.source_list_tier} · ${escapeHtml(m.source_list_code || m.category)}</span>`
+    const tier = m.source_list_code
+      ? `<span class="tier-badge">${escapeHtml(m.source_list_code)}</span>`
       : `<span class="chip">${escapeHtml(m.category)}</span>`;
     const detail = `${tokenRow(m)}${matchMetaRow(m)}${m.narrative ? `<p class="hit-narr">${escapeHtml(m.narrative)}</p>` : ""}`;
     return `
@@ -899,7 +897,11 @@
     return `<div class="panel-loading"><span class="spinner"></span> ${escapeHtml(label)}</div>`;
   }
 
-  /* -- Google Search tab (adverse-media flag toggles per row) -- */
+  /* -- Google Search tab (checkbox batch-closing, mirrors the core match workflow) -- */
+  const GOOGLE_STATUS_LABEL = {
+    FALSE_POSITIVE: "False Positive", TRUE_MATCH: "Confirmed True Match", PARTIAL_MATCH: "Partial Match",
+  };
+
   async function loadGoogleTab(result, force = false) {
     if (osint.googleLoading) return;
     if (osint.google && !force) return; // already loaded
@@ -908,8 +910,17 @@
     osint.googleLoading = true;
     panel.innerHTML = panelLoading("Querying open-source web results for " + result.subject_name + "…");
     try {
-      const data = await API.googleSearch(result.subject_name, result.case_id, 8);
-      // Preserve any prior flags if reloading.
+      const [data, dispositions] = await Promise.all([
+        API.googleSearch(result.subject_name, result.case_id, 8),
+        API.getGoogleDispositions(result.case_id).catch(() => ({ items: [] })),
+      ]);
+      // Merge persisted closures (keyed by result URL) so a reopened case shows prior resolutions.
+      const byUrl = new Map();
+      (dispositions.items || []).forEach((d) => byUrl.set(d.result_url, d));
+      data.results = (data.results || []).map((r) => {
+        const d = byUrl.get(r.url);
+        return d ? { ...r, closed: true, disposition: d.disposition, justification: d.justification } : r;
+      });
       osint.google = data;
       renderGooglePanel();
     } catch (e) {
@@ -926,38 +937,82 @@
     const panel = tabPanel("google");
     if (!panel || !osint.google) return;
     const results = osint.google.results || [];
-    const flagged = results.filter((r) => r.flagged).length;
     const live = osint.google.live;
     const rows = results.map((r, i) => `
-      <div class="gs-row${r.flagged ? " flagged" : ""}" data-gs="${i}">
+      <div class="gs-row${r.closed ? " closed" : ""}" data-gs="${i}">
+        <label class="gs-check"><input type="checkbox" data-gs-check="${i}" ${r.closed ? "disabled" : ""}/></label>
         <div class="gs-main">
           <a class="gs-title" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.title)}</a>
           <div class="gs-domain">${escapeHtml(r.domain || r.source || "")}${r.published ? " · " + escapeHtml(String(r.published).slice(0, 16)) : ""}</div>
           <div class="gs-snippet">${escapeHtml(r.snippet || "")}</div>
+          ${r.closed ? `<div class="gs-resolution gs-resolution-${escapeHtml(String(r.disposition || "").toLowerCase().replace(/_/g, "-"))}">${escapeHtml(GOOGLE_STATUS_LABEL[r.disposition] || r.disposition || "")}</div>
+            <div class="gs-reason">${escapeHtml(r.justification || "")}</div>` : ""}
         </div>
-        <label class="switch sm gs-flag" title="Flag as adverse media">
-          <span class="gs-flag-lab">Adverse Media</span>
-          <input type="checkbox" data-gs-flag="${i}" ${r.flagged ? "checked" : ""}/>
-          <span class="switch-track"><span class="switch-thumb"></span></span>
-        </label>
+        ${r.closed ? "" : `<button type="button" class="btn btn-sm btn-ok gs-close" data-gs-close-one="${i}">Close</button>`}
       </div>`).join("");
     panel.innerHTML = `
       <div class="gs-head">
-        <div>${results.length} result${results.length === 1 ? "" : "s"} for <strong>${escapeHtml(osint.google.query)}</strong>
-          <span class="gs-flag-count">${flagged} flagged adverse</span></div>
+        <div>${results.length} result${results.length === 1 ? "" : "s"} for <strong>${escapeHtml(osint.google.query)}</strong></div>
         <span class="gs-src ${live ? "live" : "mock"}">${live ? "Live · Google News" : "Offline sample data"}</span>
       </div>
+      <div class="gs-toolbar">
+        <button class="btn btn-sm" data-gs-close-selected disabled>Close Selected</button>
+        <button class="btn btn-sm btn-ok" data-gs-close-all>Close All</button>
+      </div>
       <div class="gs-list">${rows || '<div class="panel-empty">No open-source results found.</div>'}</div>`;
-    $$("[data-gs-flag]", panel).forEach((cb) =>
-      cb.addEventListener("change", () => {
-        const idx = +cb.dataset.gsFlag;
-        results[idx].flagged = cb.checked;
-        cb.closest(".gs-row").classList.toggle("flagged", cb.checked);
-        const n = results.filter((r) => r.flagged).length;
-        const c = $(".gs-flag-count", panel);
-        if (c) c.textContent = `${n} flagged adverse`;
-      })
+    const syncSel = () => {
+      const n = $$("[data-gs-check]:checked", panel).length;
+      const selBtn = $("[data-gs-close-selected]", panel);
+      if (selBtn) { selBtn.disabled = n === 0; selBtn.textContent = n ? `Close Selected (${n})` : "Close Selected"; }
+    };
+    $$("[data-gs-check]", panel).forEach((cb) => cb.addEventListener("change", syncSel));
+    $$("[data-gs-close-one]", panel).forEach((btn) =>
+      btn.addEventListener("click", () => closeGoogleResults([btn.closest(".gs-row")]))
     );
+    const selBtn = $("[data-gs-close-selected]", panel);
+    if (selBtn) selBtn.addEventListener("click", () => {
+      const rows = $$(".gs-row", panel).filter((row) => $("[data-gs-check]", row).checked);
+      closeGoogleResults(rows);
+    });
+    const allBtn = $("[data-gs-close-all]", panel);
+    if (allBtn) allBtn.addEventListener("click", () => {
+      const rows = $$(".gs-row", panel).filter((row) => !row.classList.contains("closed"));
+      closeGoogleResults(rows);
+    });
+  }
+
+  /* Batch-close Google/open-source results: mandatory resolution status + reason,
+     persisted per result (advisory only — never touches case status, see workflow.py). */
+  async function closeGoogleResults(rows) {
+    const result = osint.result;
+    if (!result || !rows.length) return;
+    const n = rows.length;
+    const choice = await openModal({
+      title: `Close ${n} Google result${n === 1 ? "" : "s"}`,
+      body: "Select a resolution status and record a mandatory reason. This is written to the tamper-evident audit ledger.",
+      confirmText: n === 1 ? "Close Result" : "Close Results",
+      statusOptions: [
+        { value: "FALSE_POSITIVE", label: "False Positive" },
+        { value: "TRUE_MATCH", label: "Confirmed True Match" },
+        { value: "PARTIAL_MATCH", label: "Partial Match" },
+      ],
+      input: { placeholder: "Reason for closing (required)…", minLength: 3,
+               error: "A reason is required to close results." },
+    });
+    if (!choice) return;
+    try {
+      for (const row of rows) {
+        const idx = +row.dataset.gs;
+        const r = osint.google.results[idx];
+        await API.setGoogleDisposition(result.case_id, choice.status, choice.reason, r.url, r.title);
+        r.closed = true; r.disposition = choice.status; r.justification = choice.reason;
+      }
+      renderGooglePanel();
+      toast(n === 1 ? "Result closed." : `${n} results closed.`, "ok");
+      logActivity(`Case ${result.case_id} — ${n} Google result(s) closed as ${GOOGLE_STATUS_LABEL[choice.status]} by ${currentUserName()}`);
+    } catch (e) {
+      toast(e.message, "err");
+    }
   }
 
   /* -- AI Search tab (structured llama3.1 intelligence card) -- */
@@ -975,7 +1030,7 @@
         score: typeof m.score === "number" ? m.score : (m.match_percent || 0) / 100,
       }));
       const articles = ((osint.google && osint.google.results) || [])
-        .filter((r) => r.flagged).map((r) => ({ title: r.title, source: r.domain || r.source }));
+        .filter((r) => r.disposition === "TRUE_MATCH").map((r) => ({ title: r.title, source: r.domain || r.source }));
       const dossier = await API.aiSearch({
         name: result.subject_name, case_id: result.case_id,
         risk_level: result.risk_level, matches, articles,
@@ -1027,7 +1082,7 @@
       </div>`;
   }
 
-  /* ── Bulk ZIP download: 4 named PDFs in one folder (JSZip + FileSaver) ── */
+  // Bulk ZIP download: 4 named PDFs in one folder (JSZip + FileSaver)
   async function downloadAllReports(result, btn) {
     if (typeof JSZip === "undefined" || typeof saveAs === "undefined") {
       toast("ZIP libraries failed to load.", "err");
@@ -1058,35 +1113,29 @@
 
   /* Accordion + row expand + bulk/individual "Close as False Positive". */
   function wireMatchPanel(el, result) {
-    // Accordion group open/close.
     $$("[data-acc]", el).forEach((head) =>
       head.addEventListener("click", () => head.closest(".mgroup").classList.toggle("open")));
-    // Row detail expand.
     $$(".mrow [data-expand]", el).forEach((t) =>
       t.addEventListener("click", () => {
         const row = t.closest(".mrow");
         const d = $(".mrow-detail", row);
         if (d) { d.hidden = !d.hidden; row.classList.toggle("expanded", !d.hidden); }
       }));
-    // Checkbox selection → enable "Close Selected".
     const selBtn = $("[data-close-selected]", el);
     const syncSel = () => {
       const n = $$(".mrow-check input:checked", el).length;
       if (selBtn) { selBtn.disabled = n === 0; selBtn.textContent = n ? `Close Selected (${n})` : "Close Selected"; }
     };
     $$(".mrow-check input", el).forEach((cb) => cb.addEventListener("change", syncSel));
-    // Per-row close.
     $$("[data-close-one]", el).forEach((btn) =>
       btn.addEventListener("click", () => {
         const row = btn.closest(".mrow");
         closeMatches(result, [row.dataset.entity].filter(Boolean), [row]);
       }));
-    // Close selected.
     if (selBtn) selBtn.addEventListener("click", () => {
       const rows = $$(".mrow", el).filter((r) => $(".mrow-check input", r).checked);
       closeMatches(result, rows.map((r) => r.dataset.entity).filter(Boolean), rows);
     });
-    // Close all.
     const allBtn = $("[data-close-all]", el);
     if (allBtn) allBtn.addEventListener("click", () =>
       closeMatches(result, "all", $$(".mrow", el)));
@@ -1104,11 +1153,7 @@
     });
     if (!justification) return;
     try {
-      // The server derives the case status from the FULL hit collection (§4)
-      // and returns it with every disposition; the last response is applied to
-      // the header in place. A hit-level close must never widen into the
-      // case-level bulk branch: rows without an entity reference cannot be
-      // adjudicated individually, so they are refused rather than escalated.
+      // server derives case status from the FULL hit collection (§4); a hit-level close never widens into the case-level bulk branch
       let last = null;
       if (all) {
         last = await API.setDisposition(result.case_id, "FALSE_POSITIVE", justification);
@@ -1135,7 +1180,7 @@
     }
   }
 
-  /* ───────────────────────── Screening submit ───────────────────────── */
+  // Screening submit
   function requireApi() {
     if (!API) {
       toast("API client not loaded.", "err");
@@ -1173,9 +1218,7 @@
     btn.innerHTML = '<span class="spinner"></span> Screening…';
     renderLoading();
     try {
-      // 202 + poll: the HUD's stage feed and progress bar now track the real
-      // task (candidate load → match → per-hit dossier drafting) instead of a
-      // cosmetic timer, and the request path is never blocked on local AI.
+      // 202 + poll: the HUD tracks the real task (candidate load -> match -> dossier drafting), never a cosmetic timer
       const result = await API.screenLive(payload, {
         onProgress: (t) => hudReport(t.detail, t.percent, t.partial),
       });
@@ -1287,10 +1330,7 @@
     "Full Name", "Date of Birth", "Nationality", "National ID Number", "Passport No.",
     "Entity Name", "Registry / Tax ID", "Country of Registration", "Aliases",
   ];
-  // Client-side mirrors of the server guardrails (config.BATCH_MAX_ROWS /
-  // BATCH_MAX_UPLOAD_BYTES). These exist purely for instant feedback — the
-  // server enforces the real limits and is the only thing standing between an
-  // oversized roster and the box's memory. Keep the numbers in step.
+  // client-side mirrors of the server guardrails (config.BATCH_MAX_ROWS/BATCH_MAX_UPLOAD_BYTES) for instant feedback only — keep in step
   const BATCH_MAX_ROWS = 1000;
   const BATCH_MAX_BYTES = 10 * 1024 * 1024;
   let batchRecords = [];
@@ -1345,9 +1385,7 @@
   function parseCsv(text) {
     const lines = text.replace(/\r\n/g, "\n").split("\n").filter((l) => l.trim());
     if (!lines.length) return { records: [], error: "The file is empty." };
-    // Normalise headers: lower-case, strip the required-marker asterisk and any
-    // parenthetical hint, collapse spaces — so "EntityType* (Individual/Corporate)"
-    // matches "entitytype".
+    // normalises headers so "EntityType* (Individual/Corporate)" matches "entitytype"
     const header = splitCsvLine(lines[0]).map((h) =>
       h.toLowerCase().replace(/\*/g, "").replace(/\(.*?\)/g, "").replace(/[\/_]/g, " ").replace(/\s+/g, " ").trim());
     const idx = (names) => { for (const n of names) { const i = header.indexOf(n); if (i >= 0) return i; } return null; };
@@ -1377,8 +1415,7 @@
       const rawType = cell(cols, iType).toLowerCase();
       const isCorp = rawType.startsWith("corp") || rawType.startsWith("entity");
       const subject_type = isCorp ? "entity" : "individual";
-      // The name comes from the block matching the EntityType; the other block
-      // is expected to be blank and is simply ignored.
+      // the name comes from the block matching EntityType; the other block is expected blank and is ignored
       const name = isCorp ? cell(cols, iEnt) : cell(cols, iName);
       const rec = {
         _row: r + 1,
@@ -1445,8 +1482,7 @@
       toast("Please upload a .csv, .xlsx or .xls file.", "err");
       return;
     }
-    // Fail fast rather than pushing a huge body at the server just to be
-    // rejected — the server re-checks this regardless.
+    // fail fast rather than pushing a huge body at the server just to be rejected (the server re-checks this regardless)
     if (file.size > BATCH_MAX_BYTES) {
       toast(
         `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the limit is ` +
@@ -1537,11 +1573,7 @@
           return p;
         });
 
-        // Submit once and poll. The old loop held a request open per chunk and
-        // sequenced the whole roster through the request path; a big batch (or
-        // one with AI narratives) would sit there long enough to time out and
-        // meanwhile crowd out other analysts' single screens. Now the server
-        // queues the work on its bounded pool and answers 202 immediately.
+        // submit once and poll: a synchronous per-chunk loop would time out on a big batch and crowd out other analysts' screens
         const { task_id } = await API.batchScreenAsync(payload, withNarr);
         const res = await API.awaitTask(task_id, {
           onProgress: (t) => {
@@ -1599,7 +1631,7 @@
     $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  /* ───────────────────────── Case Management ───────────────────────── */
+  // Case Management
   let allCases = [];
   let lastFilteredCases = [];   // rows currently shown in the ledger (for register export)
   let monByCase = {};   // screening_id -> monitoring row (for the ledger toggle)
@@ -1649,7 +1681,7 @@
       if (status && c.status !== status) return false;
       if (q) {
         const hay = (c.subject_name + " " + (c.inquiry_ref || "") + " " +
-          (c.client_case_id || "") + " " + c.id).toLowerCase();
+          (c.client_case_id || "")).toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1666,7 +1698,7 @@
   function exportCaseRegister() {
     const rows = lastFilteredCases;
     if (!rows.length) { toast("No profiles to export with the current filters.", "err"); return; }
-    const headers = ["Case ID", "System Case ID", "Reference / Report ID", "Subject",
+    const headers = ["Case ID", "Reference / Report ID", "Subject",
       "Type", "Match %", "Risk Severity", "Status", "Date", "Analyst"];
     const esc = (v) => {
       const s = v == null ? "" : String(v);
@@ -1674,7 +1706,7 @@
     };
     const lines = [headers.join(",")];
     rows.forEach((c) => lines.push([
-      c.client_case_id || c.id, c.id, c.inquiry_ref || "", c.subject_name,
+      c.client_case_id || "", c.inquiry_ref || "", c.subject_name,
       c.subject_type === "entity" ? "Corporate" : "Individual",
       c.hit_count > 0 && c.match_percent != null ? c.match_percent : "",
       c.risk_level, STATUS_LABEL[c.status] || c.status, c.created_at || "", c.owner || "",
@@ -1703,10 +1735,9 @@
       .map((c) => {
         const stClass = STATUS_CLASS[c.status] || "st-nomatch";
         const stLabel = STATUS_LABEL[c.status] || c.status;
-        const hex = RISK_HEX[c.risk_level] || "#94a3b8";
+        const hex = RISK_HEX[c.risk_level] || "#7d8494";
         const pct = c.match_percent != null ? c.match_percent : 0;
-        // Match Confidence replaces the subjective 0-100 risk score: the fuzzy
-        // token-alignment percentage, with the severity kept only as a colour label.
+        // Match Confidence replaces the subjective 0-100 risk score; severity is kept only as a colour label
         const confCell = c.hit_count > 0
           ? `<div class="score-cell">
                <span class="badge risk-${c.risk_level}" title="Severity">${c.risk_level}</span>
@@ -1714,9 +1745,7 @@
                <span class="conf-pct">${pct}%</span>
              </div>`
           : `<span class="conf-none">No match</span>`;
-        const caseIdCell = c.client_case_id
-          ? `<div class="case-id-cell"><span class="mono">${escapeHtml(c.client_case_id)}</span><span class="case-id-sys mono">${escapeHtml(c.id)}</span></div>`
-          : `<span class="mono">${escapeHtml(c.id)}</span>`;
+        const caseIdCell = `<span class="mono">${escapeHtml(c.client_case_id || "—")}</span>`;
         // Per-case Continuous Monitoring toggle — stop/close with a single click.
         const mon = monByCase[c.id];
         const monOn = mon ? !!mon.active : false;
@@ -1823,11 +1852,7 @@
     }
   }
 
-  /* ───────────────────────── Case deep-dive workspace ─────────────────────────
-     Clicking a ledger row transitions into the full analyst view: the OSINT
-     check tabs, the interactive accordion match list with checkboxes and bulk
-     Close actions, disposition actions when there are hits, a clean green
-     clearance notice when there are none, and the per-case audit trail. */
+  // clicking a ledger row transitions into the full analyst view: OSINT tabs, accordion match list, disposition actions, audit trail
   let activeCase = null;
 
   function showLedger() {
@@ -1846,12 +1871,13 @@
     panel.innerHTML = `<div class="case-loading"><span class="spinner"></span> Loading case ${escapeHtml(caseId)}…</div>`;
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
     try {
-      const [detail, audit] = await Promise.all([
+      const [detail, audit, googleDispositions] = await Promise.all([
         API.getCase(caseId),
         API.listAudit(100, caseId).catch(() => ({ items: [] })),
+        API.getGoogleDispositions(caseId).catch(() => ({ items: [] })),
       ]);
       activeCase = detail;
-      renderCaseDetail(detail, audit.items || []);
+      renderCaseDetail(detail, audit.items || [], googleDispositions.items || []);
     } catch (e) {
       panel.innerHTML = `<div class="case-detail-head">
         <button class="btn btn-ghost btn-sm" data-back>← Back to ledger</button></div>
@@ -1860,38 +1886,102 @@
     }
   }
 
-  function auditTimeline(rows) {
-    if (!rows.length) {
-      return `<p class="hint">No audit entries recorded for this case yet.</p>`;
-    }
-    return `<div class="timeline">${rows
-      .slice()
-      .reverse()
-      .map((r) => {
-        let payload = {};
-        try { payload = JSON.parse(r.payload || "{}"); } catch (_) { /* ignore */ }
-        const detail = payload.justification || payload.status || payload.disposition ||
-          (payload.risk_level ? `${normRisk(payload.risk_level)} · ${payload.hit_count || 0} hit(s)` : "");
-        return `<div class="tl-item">
-          <span class="tl-dot"></span>
-          <div class="tl-body">
-            <div class="tl-line"><strong>${escapeHtml(prettyAction(r.action))}</strong>
-              <span class="tl-actor">${escapeHtml(r.actor)}</span></div>
-            ${detail ? `<div class="tl-detail">${escapeHtml(String(detail))}</div>` : ""}
-            <div class="tl-time">${escapeHtml(fmtDate(r.recorded_at))} · <span class="mono">#${r.seq}</span></div>
-          </div>
-        </div>`;
-      })
-      .join("")}</div>`;
-  }
-
   function prettyAction(a) {
     return ({
       SCREEN_PERFORMED: "Screening performed", DISPOSITION: "Disposition applied",
       ESCALATION: "Escalated to compliance", STATUS_CHANGE: "Status changed",
       REPORT_GENERATED: "Report generated", MONITOR_SCHEDULE: "Monitoring scheduled",
       MONITOR_TOGGLE: "Monitoring toggled", WHITELIST_ADD: "Whitelisted (good guy)",
+      GOOGLE_DISPOSITION: "Google result closed",
     })[a] || a.replace(/_/g, " ");
+  }
+
+  const RESOLUTION_STATUS_LABEL = {
+    FALSE_POSITIVE: "False Positive", TRUE_MATCH: "Confirmed True Match",
+    PARTIAL_MATCH: "Partial Match", POTENTIAL_MATCH: "Partial Match", ESCALATED: "Confirmed True Match",
+  };
+  const RESOLUTION_STATUS_CLASS = {
+    FALSE_POSITIVE: "th-badge-cleared", TRUE_MATCH: "th-badge-truematch",
+    PARTIAL_MATCH: "th-badge-partial", POTENTIAL_MATCH: "th-badge-partial", ESCALATED: "th-badge-truematch",
+  };
+
+  // A bulk "close all" writes one disposition row per hit with an identical
+  // timestamp/disposition/justification/analyst — collapse those runs into a
+  // single display entry (with a ×N count) rather than repeating it. Purely
+  // cosmetic: the raw rows are untouched, so §4 open-hit bookkeeping elsewhere
+  // (which reads the raw array) is unaffected.
+  function groupResolutions(rows, source) {
+    const grouped = [];
+    for (const d of (rows || []).slice().reverse()) {
+      const last = grouped[grouped.length - 1];
+      if (last && last.created_at === d.created_at && last.disposition === d.disposition
+          && last.justification === d.justification && last.analyst === d.analyst) {
+        last.count++;
+      } else {
+        grouped.push({ ...d, count: 1, source });
+      }
+    }
+    return grouped;
+  }
+
+  function auditEntryHtml(r) {
+    let payload = {};
+    try { payload = JSON.parse(r.payload || "{}"); } catch (_) { /* ignore */ }
+    const detail = payload.justification || payload.status || payload.disposition ||
+      (payload.risk_level ? `${normRisk(payload.risk_level)} · ${payload.hit_count || 0} hit(s)` : "");
+    return `<div class="tl-item">
+      <span class="tl-dot"></span>
+      <div class="tl-body">
+        <div class="tl-line"><strong>${escapeHtml(prettyAction(r.action))}</strong>
+          <span class="tl-actor">${escapeHtml(r.actor)}</span></div>
+        ${detail ? `<div class="tl-detail">${escapeHtml(String(detail))}</div>` : ""}
+        <div class="tl-time">${escapeHtml(fmtDate(r.recorded_at))} · <span class="mono">#${r.seq}</span></div>
+      </div>
+    </div>`;
+  }
+
+  function resolutionEntryHtml(d) {
+    const label = RESOLUTION_STATUS_LABEL[d.disposition] || d.disposition;
+    const cls = RESOLUTION_STATUS_CLASS[d.disposition] || "th-badge-partial";
+    return `<div class="tl-item tl-item-resolution">
+      <span class="tl-dot tl-dot-resolution"></span>
+      <div class="tl-body">
+        <div class="tl-line tl-line-resolution">
+          <span class="th-badge ${cls}">${escapeHtml(label)}</span>${d.count > 1 ? `<span class="ch-count" title="${d.count} identical closures collapsed">×${d.count}</span>` : ""}
+          <span class="tl-time">${escapeHtml(fmtDate(d.created_at))}</span>
+        </div>
+        <div class="tl-resolution-meta">
+          <span class="tl-source">${escapeHtml(d.source)}</span>
+          <span class="tl-actor tl-actor-resolution">
+            <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 16c1-3 3.2-4.5 5.5-4.5s4.5 1.5 5.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            ${escapeHtml(d.analyst || "Unknown analyst")}
+          </span>
+        </div>
+        ${d.justification ? `<div class="tl-reason">${escapeHtml(d.justification)}</div>` : ""}
+      </div>
+    </div>`;
+  }
+
+  /* Unified Case History and Audit Trail (§2 unification): merges standard
+     operational audits (screens run, statuses changed) with explicit hit
+     resolution events (watchlist/sanctions and Google closures) into a single
+     reverse-chronological timeline. Resolution entries render with a distinct
+     layout (institutional status badge, source, analyst attribution, and
+     justification block) so they stand apart from routine audit log lines. */
+  function caseHistoryTimeline(auditRows, disps, googleDispositions) {
+    const auditEntries = (auditRows || []).map((r) => ({ time: r.recorded_at, html: auditEntryHtml(r) }));
+    const resolutionEntries = [
+      ...groupResolutions(disps, "Watchlists & Sanctions"),
+      ...groupResolutions(googleDispositions, "Google Screening"),
+    ].map((d) => ({ time: d.created_at, html: resolutionEntryHtml(d) }));
+
+    const entries = [...auditEntries, ...resolutionEntries]
+      .sort((a, b) => String(b.time).localeCompare(String(a.time)));
+
+    if (!entries.length) {
+      return `<p class="hint">No audit entries or closures recorded for this case yet.</p>`;
+    }
+    return `<div class="timeline">${entries.map((e) => e.html).join("")}</div>`;
   }
 
   /* ── RISK Summary (per-case, per name variation) ──
@@ -2067,9 +2157,7 @@
       lastClosing = d;
       if (d.match_entity_id) s.add(d.match_entity_id);
     });
-    // "*" (everything closed) only via a bulk adjudication that is the LATEST
-    // closing action, or a legitimately closed case status — mirrors
-    // caseOpenMatches so the summary pills and the case state always agree.
+    // "*" only via a bulk adjudication that is the LATEST closing action, or a closed case status — mirrors caseOpenMatches
     if (lastClosing && !lastClosing.match_entity_id) s.add("*");
     if (["Cleared", "Blocked"].includes(c.status)) s.add("*");
     return s;
@@ -2082,9 +2170,7 @@
      is closed only by its own hit-level disposition (a match with no
      entity_id can never be closed implicitly). */
   function caseOpenMatches(c) {
-    // A case-level closing disposition is a bulk adjudication only when it is
-    // the LATEST closing action — hit-level closes recorded after it prove the
-    // case was still being worked (matches the server's derivation exactly).
+    // a case-level closing disposition is a bulk adjudication only when it's the LATEST closing action — matches the server exactly
     const closed = new Set();
     let lastClosing = null;
     (c.dispositions || []).forEach((d) => {
@@ -2149,8 +2235,7 @@
     if (!variants.length) return "";
     const variantToks = rsVariantToks(variants);  // tokenize once, not per hit
     const buckets = variants.map(() => ({ watchlist: [], press: [], adverse: [] }));
-    // `_i` mirrors the data-idx stamped on each accordion row by matchesPanel:
-    // both walk the same c.matches array in order.
+    // `_i` mirrors the data-idx stamped on each accordion row by matchesPanel — both walk the same c.matches array in order
     (c.matches || []).forEach((m, i) => {
       buckets[rsBestVariant(variantToks, m.matched_name)][rsCategory(m)].push({ ...m, _i: i });
     });
@@ -2162,8 +2247,10 @@
       <tr class="rs-row" data-rs="${i}" tabindex="0" role="button" aria-expanded="false"
           aria-controls="rs-detail-${i}" title="View details for this name variation">
         <td class="rs-name">
-          <svg class="rs-chev" viewBox="0 0 20 20" fill="none"><path d="M7 5l5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          ${escapeHtml(v)}${i === 0 ? ' <span class="rs-tag">As screened</span>' : ""}
+          <span class="rs-name-inner">
+            <svg class="rs-chev" viewBox="0 0 20 20" fill="none"><path d="M7 5l5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            ${escapeHtml(v)}${i === 0 ? ' <span class="rs-tag">As screened</span>' : ""}
+          </span>
         </td>
         ${rsCell(buckets[i].watchlist, closed)}
         ${rsCell(buckets[i].press, closed)}
@@ -2210,8 +2297,7 @@
         detail.classList.toggle("open", open);
         row.classList.toggle("open", open);
         row.setAttribute("aria-expanded", String(open));
-        // Collapsed content animates shut via CSS grid-rows; `inert` keeps its
-        // buttons out of the tab order while hidden.
+        // collapsed content animates shut via CSS grid-rows; `inert` keeps its buttons out of the tab order while hidden
         const wrap = $(".rs-detail-wrap", detail);
         if (wrap) wrap.inert = !open;
       };
@@ -2293,12 +2379,9 @@
     }
   }
 
-  function renderCaseDetail(c, audit) {
+  function renderCaseDetail(c, audit, googleDispositions = []) {
     c.risk_level = normRisk(c.risk_level);
-    // §4: closure is DERIVED, never trusted. If the stored status claims a
-    // closed state while unadjudicated hits remain (legacy data written by the
-    // old always-flip disposition endpoint, or a stale server), render the
-    // case as open so the analyst still sees and can adjudicate every hit.
+    // §4: closure is DERIVED, never trusted — a stored closed status with open hits still renders as open for adjudication
     const openMatches = caseOpenMatches(c);
     if (["Cleared", "Blocked"].includes(c.status) && openMatches > 0) {
       c.status = "To Be Reviewed";
@@ -2340,11 +2423,8 @@
     const dispositionBlock = (hasHits && !dispositioned)
       ? `<div class="disposition" id="caseDisp">
            <h4>Analyst Disposition <span class="pill-req">${openMatches} of ${(c.matches || []).length} hit${(c.matches || []).length === 1 ? "" : "s"} open</span></h4>
-           <div class="disp-actions">
-             <button class="btn btn-danger" data-disp="TRUE_MATCH">Confirm True Match</button>
-             <button class="btn btn-warn" data-disp="ESCALATE">Escalate</button>
-             <button class="btn btn-ok" data-disp="FALSE_POSITIVE">Close as False Positive</button>
-           </div>
+           <p class="hint">Select a resolution status and record a mandatory justification.</p>
+           <button class="btn btn-primary" data-disp-open>Record Disposition</button>
          </div>`
       : (hasHits
           ? `<div class="disposition"><h4>Disposition</h4>
@@ -2352,7 +2432,7 @@
           : "");
 
     const recBlock = c.recommendation
-      ? `<div class="res-rec" style="border-left-color:${RISK_HEX[c.risk_level] || "#334155"}">
+      ? `<div class="res-rec" style="border-left-color:${RISK_HEX[c.risk_level] || "#7d8494"}">
            <strong>Recommendation:</strong> ${escapeHtml(c.recommendation)}
          </div>`
       : "";
@@ -2378,9 +2458,8 @@
           <h2 class="case-subject">${escapeHtml(c.subject_name)}</h2>
           <div class="case-meta">
             ${c.client_case_id ? `Case ID <strong>${escapeHtml(c.client_case_id)}</strong> · ` : ""}
-            System <strong>${escapeHtml(c.id)}</strong>
-            ${c.inquiry_ref ? ` · Ref <strong>${escapeHtml(c.inquiry_ref)}</strong>` : ""}
-            · ${c.subject_type === "entity" ? "Corporate" : "Individual"}
+            ${c.inquiry_ref ? `Ref <strong>${escapeHtml(c.inquiry_ref)}</strong> · ` : ""}
+            ${c.subject_type === "entity" ? "Corporate" : "Individual"}
             · ${escapeHtml(fmtDate(c.created_at))}
           </div>
         </div>
@@ -2398,9 +2477,9 @@
         <button class="check-tab active" data-check="kilalanin" role="tab">
           <span class="ct-ico">🛡️</span> Kilalanin Screening</button>
         <button class="check-tab" data-check="google" role="tab">
-          <span class="ct-ico">🔍</span> Google Search</button>
+          <span class="ct-ico"><svg viewBox="0 0 20 20" fill="none"><circle cx="8.7" cy="8.7" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 16.5 12.8 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span> Google Search</button>
         <button class="check-tab" data-check="ai" role="tab">
-          <span class="ct-ico">🤖</span> AI Search</button>
+          <span class="ct-ico"><svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 11.6 7 16 8.6l-4.4 1.6L10 14.7l-1.6-4.5L4 8.6l4.4-1.6L10 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M15.8 13.5v3M14.3 15h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span> AI Search</button>
         <span class="ct-spacer"></span>
         <button class="btn btn-primary btn-sm" data-download-all title="Compile all four reports into one ZIP">
           <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -2416,9 +2495,9 @@
       <div class="check-panel" data-panel="google" hidden></div>
       <div class="check-panel" data-panel="ai" hidden></div>
 
-      <div class="panel case-audit">
-        <h3>Case Audit Trail</h3>
-        ${auditTimeline(audit)}
+      <div class="panel case-history">
+        <h3>Case History and Audit Trail</h3>
+        ${caseHistoryTimeline(audit, disps, googleDispositions)}
       </div>`;
 
     wireCaseDetail(c);
@@ -2433,8 +2512,8 @@
     if (report) report.addEventListener("click", () =>
       API.downloadReport(c.id).catch((e) => toast(e.message, "err")));
 
-    $$("[data-disp]", el).forEach((btn) =>
-      btn.addEventListener("click", () => caseDisposition(c, btn.dataset.disp)));
+    const dispOpen = $("[data-disp-open]", el);
+    if (dispOpen) dispOpen.addEventListener("click", () => caseDisposition(c));
 
     // OSINT tabs + interactive match list (moved here from the workspace, #3).
     const caseResult = {
@@ -2450,9 +2529,7 @@
     wireCheckTabs(caseResult, el);
     wireMatchPanel(el, caseResult);
 
-    // Restore adjudication state onto the accordion rows so the DOM agrees
-    // with the disposition ledger — syncRiskSummary derives from .closed, and
-    // §4 requires the two never to disagree.
+    // restores adjudication state onto accordion rows so the DOM agrees with the ledger — syncRiskSummary derives from .closed (§4)
     const closed = rsClosedSet(c);
     $$(".mrow", el).forEach((r) => {
       const m = (c.matches || [])[Number(r.dataset.idx)];
@@ -2460,21 +2537,22 @@
     });
   }
 
-  async function caseDisposition(c, action) {
-    const isFP = action === "FALSE_POSITIVE";
-    const justification = await openModal({
-      title: action === "ESCALATE" ? "Escalate case"
-        : action === "TRUE_MATCH" ? "Confirm true match" : "Close as false positive",
-      body: action === "ESCALATE"
-        ? "Route this case to a compliance officer. A justification is recorded in the audit ledger."
-        : "Provide a mandatory justification. This is written to the tamper-evident audit ledger.",
-      confirmText: action === "TRUE_MATCH" ? "Confirm True Match"
-        : action === "ESCALATE" ? "Escalate" : "Close as False Positive",
-      danger: action === "TRUE_MATCH",
+  async function caseDisposition(c) {
+    const choice = await openModal({
+      title: "Record disposition",
+      body: "Select a resolution status and record a mandatory justification. This is written to the tamper-evident audit ledger.",
+      confirmText: "Record Disposition",
+      statusOptions: [
+        { value: "FALSE_POSITIVE", label: "Close as False Positive" },
+        { value: "TRUE_MATCH", label: "Confirm True Match" },
+        { value: "ESCALATE", label: "Escalate to Compliance" },
+      ],
       input: { placeholder: "Justification (required)…", minLength: 3,
                error: "A justification is required to record this disposition." },
     });
-    if (!justification) return;
+    if (!choice) return;
+    const { status: action, reason: justification } = choice;
+    const isFP = action === "FALSE_POSITIVE";
     try {
       if (action === "ESCALATE") {
         await API.escalate(c.id, justification);
@@ -2492,9 +2570,7 @@
     }
   }
 
-  /* ───────────────────────── Live Activity History ─────────────────────────
-     Streams recent tenant events into the console, newest first, with
-     micro-stamped relative times; merges server events with locally logged ones. */
+  // streams recent tenant events into the console, newest first; merges server events with locally logged ones
   function activityText(e) {
     const actor = e.actor || "Someone";
     switch (e.kind) {
@@ -2543,9 +2619,7 @@
     const local = readActivity().map((e) => ({
       text: e.text, ts: new Date(e.at).toISOString(), kind: e.kind,
     }));
-    // The same action arrives twice — logged locally at click time and again
-    // from the server feed — so collapse rows with identical text landing in
-    // the same minute. Distinct repeats (e.g. re-adjudications) keep their row.
+    // the same action arrives twice (local click-time log + server feed) — collapse identical text landing in the same minute
     const seen = new Set();
     const merged = [...server, ...local]
       .filter((e) => e.text)
@@ -2591,7 +2665,7 @@
     activityTimer = setInterval(loadActivity, 20000);
   }
 
-  /* ───────────────────────── Dashboard (Analytics + reporting period) ───────────────────────── */
+  // Dashboard (Analytics + reporting period)
   function dashRange() { const s = $("#dashRange"); return s ? s.value : "all"; }
 
   async function loadAnalytics() {
@@ -2675,17 +2749,14 @@
       : "";
 
     $("#analyticsBody").innerHTML = banner + statCards;
-    // The distribution panel lives beside the activity console (static markup)
-    // so the two share one row instead of stacking with a full-width gap.
+    // lives beside the activity console (static markup) so the two share one row instead of stacking with a full-width gap
     $("#riskDistBody").innerHTML = distRows;
     $("#riskDistPanel").hidden = false;
     const go = $("[data-goto-cases]");
     if (go) go.addEventListener("click", () => switchView("cases"));
   }
 
-  /* ───────────────────────── Admin Terminal ─────────────────────────
-     Company access control for the master administrator: review pending
-     coworkers and Accept / Decline in place via async API calls. */
+  // company access control for the master administrator: review pending coworkers, Accept/Decline in place
   async function refreshPendingCount() {
     if (!API || !API.isAuthenticated() || !API.isAdmin()) return;
     try {
@@ -2833,7 +2904,12 @@
   /* Gatekeeping: a not-yet-approved session must never reach the console.
      Bounce it back to the auth page, which shows the locked greeting. */
   function enforceAccess() {
-    if (!API || !API.isAuthenticated()) return true; // anonymous demo view allowed
+    // auth-guard.js (loaded in <head>) already redirects unauthenticated visitors
+    // before this script runs; this is a defense-in-depth re-check, not the primary gate.
+    if (!API || !API.isAuthenticated()) {
+      window.location.href = "../login_signup_page/login_signup.html";
+      return false;
+    }
     // System Admins do not participate in screening — send them to their console.
     if (API.isSystemAdmin && API.isSystemAdmin()) {
       window.location.href = "../system_admin_page/system_admin.html";
@@ -2853,8 +2929,7 @@
       if (grp) grp.hidden = false;
       refreshPendingCount();
     }
-    // The brand subtitle stays "SCREENING TOOL" — tenant names live in the
-    // sidebar footer, not the brand block.
+    // brand subtitle stays "SCREENING TOOL" — tenant names live in the sidebar footer, not the brand block
   }
 
   /* Bfcache guard: DOMContentLoaded does NOT re-fire when the browser
@@ -2865,11 +2940,9 @@
     if (e.persisted) enforceAccess();
   });
 
-  /* ───────────────────────── Boot ───────────────────────── */
   document.addEventListener("DOMContentLoaded", () => {
     if (!enforceAccess()) return;
 
-    // Mount reusable components.
     $$("[data-country]").forEach((el) => mountCountry(el, el.dataset.country));
     $$("[data-dob]").forEach((el) => mountDob(el, el.dataset.dob));
 

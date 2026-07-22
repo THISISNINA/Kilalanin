@@ -14,11 +14,20 @@ from pydantic import BaseModel, Field
 
 from .. import db
 from ..crypto import encrypt_field
-from ..deps import require_active
+from ..deps import require_active, require_tenant_access
 from ..ingestion.scheduler import next_run_time
 from ..services import rescreen_monitoring
 
 router = APIRouter(prefix="/v1/monitoring", tags=["monitoring"])
+
+
+def _tenant_monitoring(mon_id: str, user: dict) -> dict:
+    """Fetch a monitoring schedule, enforcing tenant isolation (404 if not in the user's company)."""
+    mon = db.get_monitoring(mon_id)
+    if not mon:
+        raise HTTPException(status_code=404, detail="Monitoring schedule not found")
+    require_tenant_access(user, mon.get("company_id"))
+    return mon
 
 
 class ScheduleIn(BaseModel):
@@ -47,6 +56,7 @@ def schedule(body: ScheduleIn, user: dict = Depends(require_active)):
     mon_id = db.next_monitoring_id()
     db.insert_monitoring({
         "id": mon_id,
+        "company_id": user["company_id"],
         "screening_id": body.case_id,
         "subject_name": body.subject_name,
         "subject_data": json.dumps(subject_data),
@@ -65,11 +75,12 @@ def schedule(body: ScheduleIn, user: dict = Depends(require_active)):
 
 @router.get("")
 def list_schedules(user: dict = Depends(require_active)):
-    return {"items": db.list_monitoring()}
+    return {"items": db.list_monitoring(company_id=user["company_id"])}
 
 
 @router.post("/{mon_id}/pause")
 def pause(mon_id: str, active: bool = False, user: dict = Depends(require_active)):
+    _tenant_monitoring(mon_id, user)
     db.set_monitoring_active(mon_id, active)
     db.append_audit("MONITOR_TOGGLE", user["name"], "monitoring", mon_id, {"active": active})
     return {"success": True, "monitoring_id": mon_id, "active": active}
@@ -77,9 +88,7 @@ def pause(mon_id: str, active: bool = False, user: dict = Depends(require_active
 
 @router.post("/{mon_id}/run")
 def run_now(mon_id: str, user: dict = Depends(require_active)):
-    mon = next((m for m in db.list_monitoring() if m["id"] == mon_id), None)
-    if not mon:
-        raise HTTPException(status_code=404, detail="Monitoring schedule not found")
+    mon = _tenant_monitoring(mon_id, user)
     result = rescreen_monitoring(mon)
     return {"success": True, "monitoring_id": mon_id, "case_id": result["case_id"],
             "risk_level": result["risk_level"]}

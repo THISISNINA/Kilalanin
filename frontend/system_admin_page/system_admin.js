@@ -1,7 +1,4 @@
-/* ─────────────────────────────────────────────
-   Kilalanin — System (Super) Admin Console
-   Client-side route guard + platform control plane.
-────────────────────────────────────────────── */
+// System (Super) Admin Console: client-side route guard + platform control plane.
 (() => {
   "use strict";
 
@@ -10,8 +7,7 @@
   const LOGIN_URL = "../login_signup_page/login_signup.html";
   const DASH_URL = "../dashboard_page/dashboard.html";
 
-  /* ── Route guard (middleware-equivalent) ──
-     Redirect ANY non–System-Admin immediately, before rendering the console. */
+  // Redirects any non-System-Admin immediately, before the console renders (middleware-equivalent).
   function guard() {
     if (!API || !API.isAuthenticated()) {
       window.location.replace(LOGIN_URL);
@@ -41,7 +37,6 @@
     return `${Math.floor(secs / 86400)}d ago`;
   }
 
-  /* ── Toast ── */
   let toastTimer;
   function toast(msg, type = "default") {
     const t = $("#sa-toast");
@@ -51,7 +46,6 @@
     toastTimer = setTimeout(() => (t.className = "sa-toast"), 3400);
   }
 
-  /* ── Modal ── */
   const modal = $("#sa-modal");
   function openModal(html) {
     $("#sa-modal-body").innerHTML = html;
@@ -60,7 +54,6 @@
   function closeModal() { modal.hidden = true; }
   modal.addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) closeModal(); });
 
-  /* ── Feed status badge ── */
   function feedStatusBadge(raw) {
     const status = (raw || "").toLowerCase();
     if (status === "partial") return `<span class="sa-badge sa-badge--partial">⚠️ Partial Sync</span>`;
@@ -86,7 +79,6 @@
       </tr>`).join("");
   }
 
-  /* ── Metrics ── */
   async function loadMetrics() {
     try {
       const m = await API.sysMetrics();
@@ -119,7 +111,6 @@
     }
   }
 
-  /* ── Requests ── */
   async function loadRequests() {
     const body = $("#sa-req-body");
     try {
@@ -133,8 +124,8 @@
       body.innerHTML = items.map((r) => {
         const actions = r.status === "pending"
           ? `<div class="sa-row-actions">
-               <button class="sa-btn sa-btn--ok sa-btn--sm" data-approve="${r.id}">Approve &amp; Provision</button>
-               <button class="sa-btn sa-btn--danger sa-btn--sm" data-reject="${r.id}">Reject</button>
+               <button class="sa-btn sa-btn--ok sa-btn--sm" data-approve="${esc(r.id)}">Approve &amp; Provision</button>
+               <button class="sa-btn sa-btn--danger sa-btn--sm" data-reject="${esc(r.id)}">Reject</button>
              </div>`
           : `<span class="sa-badge sa-badge--${esc(r.status)}">${esc(r.status)}</span>`;
         return `<tr>
@@ -196,7 +187,6 @@
     }
   }
 
-  /* ── Companies ── */
   async function loadCompanies() {
     const body = $("#sa-co-body");
     try {
@@ -238,7 +228,6 @@
     }
   }
 
-  /* ── Event delegation ── */
   document.addEventListener("click", (e) => {
     const a = e.target.closest("[data-approve]");
     const r = e.target.closest("[data-reject]");
@@ -248,14 +237,11 @@
     else if (t) toggle(t.dataset.toggle, t.dataset.to, t);
   });
 
-  /* Bfcache guard: DOMContentLoaded/this IIFE doesn't re-run when the browser
-     restores the page from back/forward cache, so re-check the route guard
-     on that path too (e.g. Back right after logging out). */
+  // This IIFE doesn't re-run when the browser restores the page from bfcache, so re-check the guard on that path too (e.g. Back right after logging out).
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) guard();
   });
 
-  /* ── Boot ── */
   if (!guard()) return;
   const u = API.getUser();
   $("#sa-user").textContent = (u && u.email) || "system admin";
@@ -265,10 +251,8 @@
     window.location.replace(LOGIN_URL);
   });
 
-  // Password-eye toggles are page-agnostic; this page has none, so just load data.
   loadMetrics();
   loadRequests();
   loadCompanies();
-  // Light auto-refresh of the AI health tile + queue.
   setInterval(() => { loadMetrics(); loadRequests(); }, 30000);
 })();

@@ -143,9 +143,7 @@ check("legitimately bulk-closed case untouched",
       db.get_screening("CASE-OK")["status"] == "Cleared")
 
 print("\n[7] Supersession — a case-level close is bulk only when it is the LATEST closing action")
-# The CASE-000018 artifact: an accidental case-level FP recorded FIRST, then
-# hit-level closes. The stale bulk row must not close the case while matches
-# remain uncovered.
+# CASE-000018 artifact: an accidental case-level FP recorded first must not close the case while later hit-level closes leave matches uncovered
 make_case("CASE-SUP", 4)
 set_disposition(
     "CASE-SUP",

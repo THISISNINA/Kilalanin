@@ -1,20 +1,4 @@
-"""
-Pluggable news-provider layer for the adverse-media module.
-
-A provider takes a subject name + limit and returns a list of normalized article
-dicts:
-
-    {title, url, source, publisher_url, published, provider}
-
-Providers are tried in a configured chain (`build_chain()`); the first that
-returns results wins, and the media orchestrator records which provider served.
-Free tiers (GDELT, Google News RSS) are always available; paid tiers (NewsAPI,
-Bing News) are enabled by `NEWS_PROVIDER` + `NEWS_API_KEY` and give direct
-publisher URLs at scale without the free-tier rate limits.
-
-To add a provider: subclass `NewsProvider`, implement `search()`, and register
-it in `build_chain()`.
-"""
+# Pluggable news providers for adverse media; build_chain() tries each in order and the first with results wins. To add one: subclass NewsProvider, implement search(), register in build_chain().
 
 from __future__ import annotations
 
@@ -53,7 +37,7 @@ class NewsProvider:
         raise NotImplementedError
 
 
-# --- Free tier: GDELT (direct publisher URLs, rate-limited) ------------------
+# free tier, direct publisher URLs, rate-limited
 class GdeltProvider(NewsProvider):
     key = "gdelt"
     label = "GDELT global crawler"
@@ -89,7 +73,7 @@ class GdeltProvider(NewsProvider):
         return []
 
 
-# --- Free tier: Google News RSS (publisher name + homepage) -----------------
+# free tier, publisher name + homepage
 class GoogleRssProvider(NewsProvider):
     key = "rss"
     label = "Google News RSS fallback"
@@ -119,7 +103,7 @@ class GoogleRssProvider(NewsProvider):
         return out
 
 
-# --- Paid tier: NewsAPI.org (direct URLs, no rate-limit at scale) ------------
+# paid tier, direct URLs, no rate-limit at scale
 class NewsApiProvider(NewsProvider):
     key = "newsapi"
     label = "NewsAPI (paid)"
@@ -156,7 +140,7 @@ class NewsApiProvider(NewsProvider):
         return out
 
 
-# --- Paid tier: Bing News Search --------------------------------------------
+# paid tier
 class BingNewsProvider(NewsProvider):
     key = "bing"
     label = "Bing News (paid)"
@@ -198,12 +182,7 @@ _FREE_FALLBACK = ["gdelt", "rss"]
 
 
 def build_chain() -> list[NewsProvider]:
-    """Resolve the provider chain from NEWS_PROVIDER config.
-
-    "auto" -> [gdelt, rss]; "newsapi"/"bing" -> [<paid>, gdelt, rss];
-    "gdelt"/"rss" -> single free provider. Unavailable providers (missing key)
-    are dropped so the chain always falls through to a working free tier.
-    """
+    # unavailable providers (missing key) are dropped so the chain always falls through to a working free tier
     sel = config.NEWS_PROVIDER
     if sel in ("newsapi", "bing"):
         order = [sel, *_FREE_FALLBACK]

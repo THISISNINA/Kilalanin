@@ -1,48 +1,8 @@
-"""
-Public demo mode: one shared login, one isolated in-memory workspace per visitor.
-
-THE PROBLEM THIS SOLVES
-There is a single publicly-advertised demo account. When two recruiters log in
-at the same time they must not see each other's cases, burn each other's
-screening quota, or wipe each other's work — and nothing a visitor does may
-pollute the persistent database.
-
-THE DESIGN
-Every login to the demo account mints a session id and builds a private
-in-memory SQLite workspace for it:
-
-  * The session's connection ATTACHes the real database as `basedb`, and the
-    tenant-scoped tables (screenings, matches, dispositions, audit_log, users,
-    companies, settings, …) are recreated EMPTY in the in-memory `main` schema.
-    SQLite resolves unqualified table names main-first, so every existing db.py
-    query transparently reads/writes the session copy of tenant data while
-    still reading the shared watchlist tables (entities, entity_names,
-    ingestion_runs, …) from the real database. No query in db.py changes.
-  * db.connect() consults a ContextVar: requests carrying a demo-session token
-    are routed here (the middleware in main.py sets the ContextVar; jobs.py
-    propagates it into background task workers), everything else — ingestion,
-    schedulers, real tenants — keeps using the persistent database untouched.
-  * Logout (or idle expiry / server restart) closes the session's connection
-    and the entire workspace evaporates. The next visitor always starts from
-    pristine defaults. Nothing demo-scoped ever reaches disk.
-
-Table DDL is cloned live from the real database's sqlite_master (not from
-schema.sql) so the session tables always carry the post-migration shape.
-
-CONCURRENCY MODEL
-One SQLite connection per session, shared by that visitor's parallel requests
-and serialized by an RLock: db.cursor()/db.writer() "close" a proxy that merely
-releases the lock. A single visitor's traffic is trivially light, so
-serializing it is free — and it sidesteps SQLite shared-cache SQLITE_LOCKED
-semantics entirely.
-
-This registry is per-process. Demo mode therefore requires a single uvicorn
-worker process (the default in run.sh and the Dockerfile); it is a bounded
-showcase, not a scale surface — DEMO_MAX_SESSIONS caps total memory.
-"""
+"""Public demo mode: one shared login, each visitor gets an isolated in-memory SQLite workspace (real DB ATTACHed as `basedb`, tenant tables shadowed empty in `main`) routed via a ContextVar; per-process registry, so this requires a single uvicorn worker."""
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import secrets
 import sqlite3
@@ -55,34 +15,31 @@ from . import config
 
 log = logging.getLogger("kilalanin.demo")
 
-# Tables recreated (empty) inside each session workspace. Everything NOT listed
-# here resolves through to the attached real database read path — keep this
-# list in sync with schema.sql when a new tenant-scoped table is added.
+# Tables recreated (empty) per session; keep in sync with schema.sql when a new tenant-scoped table is added.
+# `counters` must be here too: next_case_id()/next_system_id() resolve the bare table name
+# through SQLite's schema search path, and without a session-local `main.counters`, writes
+# would silently fall through to the ATTACHed `basedb.counters` — leaking a demo session's
+# id-sequence increments onto the real on-disk database.
 SESSION_TABLES = (
     "companies", "users", "settings", "whitelist", "screenings", "matches",
-    "dispositions", "monitoring", "audit_log", "cache_invalidations",
+    "dispositions", "monitoring", "audit_log", "cache_invalidations", "counters",
 )
 
 DEMO_DISPLAY_NAME = "Demo Analyst"
 DEMO_COMPANY_NAME = "Kilalanin Demo Workspace"
 
-# Set by the HTTP middleware for requests bearing a demo-session token, and
-# propagated into background job workers by jobs.submit(). db.connect() reads it.
+# Set by the HTTP middleware for demo-session requests and propagated into background job workers by jobs.submit(); db.connect() reads it.
 _CURRENT_SID: ContextVar[str | None] = ContextVar("kilala_demo_sid", default=None)
 
 
 class DemoQuotaExceeded(Exception):
-    """Raised when a demo session tries to run more screenings than its quota.
-    main.py maps it to HTTP 403; on the async task path the message surfaces
-    as the task error."""
+    """Raised when a demo session tries to run more screenings than its quota; main.py maps it to HTTP 403."""
 
     user_facing = True  # message is written for the visitor; jobs.py may show it
 
 
 class DemoSessionGone(Exception):
-    """The token references a session this process no longer holds (idle-reaped,
-    logged out, or the server restarted). The middleware maps it to 401 so the
-    client re-logs into a fresh pristine workspace."""
+    """References a session this process no longer holds; the middleware maps it to 401."""
 
     user_facing = True
 
@@ -101,19 +58,21 @@ class _Session:
     lock: threading.RLock = field(default_factory=threading.RLock)
     created: float = field(default_factory=time.time)
     last_seen: float = field(default_factory=time.time)
+    unlimited: bool = False  # DEMO_UNLIMITED_* identity: no screening cap, no per-IP workspace limit
 
 
 _SESSIONS: dict[str, _Session] = {}
 _REG_LOCK = threading.Lock()
 _last_sweep = 0.0
 
+# Caps how many *new* workspaces one IP can mint in a rolling window. Per-session quota alone is
+# bypassable in two clicks (log out, log back in for a fresh session) since every login mints a
+# brand-new sid with a fresh screening count; this bounds that loop without needing real identity.
+_IP_SESSIONS: dict[str, list[float]] = {}
+
 
 class _ConnProxy:
-    """Hands db.cursor()/db.writer() what looks like a fresh connection while
-    actually borrowing the session's single long-lived one. close() releases
-    the borrow instead of closing the connection, and defensively rolls back
-    any transaction a buggy caller left open so the next borrower starts clean.
-    """
+    """Hands db.cursor()/db.writer() what looks like a fresh connection while borrowing the session's single long-lived one."""
 
     __slots__ = ("_conn", "_lock", "_released")
 
@@ -139,8 +98,6 @@ class _ConnProxy:
     def __setattr__(self, name, value) -> None:  # noqa: ANN001
         setattr(object.__getattribute__(self, "_conn"), name, value)
 
-
-# --- Context routing (used by db.connect / main.py middleware / jobs.py) -----
 
 def current_session_id() -> str | None:
     return _CURRENT_SID.get()
@@ -170,13 +127,10 @@ def session_connection() -> sqlite3.Connection:
     return _ConnProxy(sess.conn, sess.lock)
 
 
-# --- Session lifecycle --------------------------------------------------------
-
 def _build_workspace(conn: sqlite3.Connection, company_id: str, email: str) -> None:
     """Attach the real DB, shadow the tenant tables in-memory, seed defaults."""
     conn.execute("ATTACH DATABASE ? AS basedb", (config.DB_PATH,))
-    # Clone the LIVE table shapes (post-migration, unlike schema.sql) plus their
-    # indexes; sql IS NULL filters out implicit sqlite_autoindex entries.
+    # Clone the LIVE table shapes (post-migration, unlike schema.sql); sql IS NULL filters out implicit sqlite_autoindex entries.
     ddl = conn.execute(
         """SELECT sql FROM basedb.sqlite_master
             WHERE tbl_name IN ({}) AND sql IS NOT NULL
@@ -192,8 +146,7 @@ def _build_workspace(conn: sqlite3.Connection, company_id: str, email: str) -> N
         "INSERT INTO companies (id, name, code, admin_email, status) VALUES (?,?,?,?, 'active')",
         (company_id, DEMO_COMPANY_NAME, company_id, email),
     )
-    # password_hash '!' can never verify — demo auth happens against the
-    # environment credentials in auth.py, never against this row.
+    # password_hash '!' can never verify — demo auth happens against the environment credentials in auth.py, never against this row.
     conn.execute(
         """INSERT INTO users (email, display_name, company, company_id, status,
                               password_hash, role)
@@ -212,13 +165,43 @@ def _build_workspace(conn: sqlite3.Connection, company_id: str, email: str) -> N
     conn.commit()
 
 
-def create_session() -> dict:
-    """Mint an isolated workspace for one demo login. Returns identity claims
-    for the token: {sid, company_id, email, display_name, company_name}."""
+def _ip_hash(ip: str) -> str:
+    return hashlib.sha256(ip.encode()).hexdigest()
+
+
+def _check_ip_session_limit(ip: str | None) -> None:
+    """Rate-limit fresh-workspace creation per IP so closing a session and logging back in
+    can't hand out unlimited screenings; the per-session cap alone can't stop that loop."""
+    if not ip:
+        return
+    now = time.time()
+    key = _ip_hash(ip)
+    with _REG_LOCK:
+        events = [t for t in _IP_SESSIONS.get(key, ()) if now - t < config.DEMO_IP_SESSION_WINDOW_SECONDS]
+        if len(events) >= config.DEMO_IP_SESSION_LIMIT:
+            retry_after = config.DEMO_IP_SESSION_WINDOW_SECONDS - (now - min(events))
+            _IP_SESSIONS[key] = events
+            raise DemoQuotaExceeded(
+                "This network has already started the maximum number of demo workspaces "
+                f"for now. Try again in {max(1, int(retry_after // 60))} minute(s)."
+            )
+        events.append(now)
+        _IP_SESSIONS[key] = events
+
+
+def create_session(ip: str | None = None, unlimited: bool = False) -> dict:
+    """Mint an isolated workspace for one demo login; returns identity claims for the token.
+
+    `unlimited` is set only for the DEMO_UNLIMITED_* identity: it skips the per-IP
+    workspace-creation limiter (that limiter exists to bound public-account abuse, not this
+    one) and the resulting session carries no screening cap (see remaining_screens())."""
     sweep()
+    if not unlimited:
+        _check_ip_session_limit(ip)
     sid = secrets.token_hex(16)
     company_id = f"DEMO-{sid[:10].upper()}"
-    email = (config.DEMO_EMAIL or "demo@kilalanin.io").lower().strip()
+    default_email = config.DEMO_UNLIMITED_EMAIL if unlimited else config.DEMO_EMAIL
+    email = (default_email or "demo@kilalanin.io").lower().strip()
 
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -229,7 +212,7 @@ def create_session() -> dict:
         conn.close()
         raise
 
-    sess = _Session(sid=sid, company_id=company_id, email=email, conn=conn)
+    sess = _Session(sid=sid, company_id=company_id, email=email, conn=conn, unlimited=unlimited)
     with _REG_LOCK:
         # Bound memory: past the cap, the longest-idle visitor is evicted.
         while len(_SESSIONS) >= config.DEMO_MAX_SESSIONS:
@@ -245,6 +228,7 @@ def create_session() -> dict:
         "email": email,
         "display_name": DEMO_DISPLAY_NAME,
         "company_name": DEMO_COMPANY_NAME,
+        "unlimited": unlimited,
     }
 
 
@@ -281,8 +265,7 @@ def touch(sid: str) -> None:
 
 
 def sweep(max_every: float = 30.0) -> None:
-    """Reap workspaces idle past DEMO_SESSION_TTL (closed tab, walked away).
-    Piggybacks on login/request traffic — cheap enough to call opportunistically."""
+    """Reap workspaces idle past DEMO_SESSION_TTL; piggybacks on login/request traffic."""
     global _last_sweep
     now = time.time()
     if now - _last_sweep < max_every:
@@ -302,15 +285,15 @@ def live_sessions() -> int:
         return len(_SESSIONS)
 
 
-# --- Screening quota ----------------------------------------------------------
-
 def _screens_used(sess: _Session) -> int:
     with sess.lock:
         return sess.conn.execute("SELECT COUNT(*) FROM screenings").fetchone()[0]
 
 
 def remaining_screens() -> int | None:
-    """Screenings left in the current demo session; None outside demo context."""
+    """Screenings left in the current demo session; None outside demo context, and also None
+    for an unlimited session — both mean "nothing to enforce" to every caller of this function
+    (enforce_screen_quota, batch._reject_over_demo_quota), so no separate branch is needed there."""
     sid = _CURRENT_SID.get()
     if sid is None:
         return None
@@ -318,18 +301,18 @@ def remaining_screens() -> int | None:
         sess = _SESSIONS.get(sid)
     if sess is None:
         raise DemoSessionGone(sid)
+    if sess.unlimited:
+        return None
     return max(0, config.DEMO_SCREEN_LIMIT - _screens_used(sess))
 
 
 def enforce_screen_quota(adding: int = 1) -> None:
-    """Gate every persisted screening. No-op outside a demo session, so real
-    tenants and background jobs are untouched."""
+    """Gate every persisted screening; no-op outside a demo session."""
     remaining = remaining_screens()
     if remaining is None:
         return
     if adding > remaining:
         raise DemoQuotaExceeded(
             f"Demo limit reached — this session has used its "
-            f"{config.DEMO_SCREEN_LIMIT} screenings. Log out and back in to "
-            f"start a fresh demo workspace."
+            f"{config.DEMO_SCREEN_LIMIT} screenings. Sign up for full, unlimited access."
         )

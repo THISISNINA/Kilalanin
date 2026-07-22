@@ -33,6 +33,10 @@ print("\n[1] Fuzzy matching")
 check("normalise strips accents/punct/case", normalise("José  Dela-Cruz!") == "jose dela cruz")
 check("exact match == 1.0", similarity("Juan Dela Cruz", "Juan Dela Cruz") == 1.0)
 check("transliteration close", similarity("Mohammed", "Muhammad") > 0.80)
+check("Arabic definite-article transliteration ('Al-' vs 'El-') clears the fuzzy floor",
+      similarity("Muammar Al-Qadafi", "Moammar El-Gadhafi") >= 0.85)
+check("...while a genuinely unrelated 'Al'/'El' name is still not inflated",
+      similarity("Ahmed Al-Rashid", "Peter El-Sayed") < 0.85)
 check("token reorder matches", similarity("Juan Dela Cruz", "Cruz, Juan Dela") > 0.90)
 check("unrelated names low", similarity("Juan Dela Cruz", "Angela Merkel") < 0.60)
 check("jaro-winkler prefix boost", jaro_winkler("martha", "marhta") > jaro_winkler("martha", "amrtha"))
@@ -71,8 +75,7 @@ assad_hit = MatchResult(
     program="SYRIA", source_list_tier=1, source_list_code="OFAC-SDN",
 )
 overridden = assess([assad_hit])
-# CLAUDE.md §3: CRITICAL is deprecated — HIGH is the top tier, and a 100%
-# designated-list match must floor there despite missing identifiers.
+# CLAUDE.md §3: a 100% designated-list match must floor at HIGH despite missing identifiers
 check("100% OFAC SDN match forces HIGH despite missing identifiers",
       overridden.level == "HIGH")
 check("override keeps the escalation flag", overridden.escalate is True)

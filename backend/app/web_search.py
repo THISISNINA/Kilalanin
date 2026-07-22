@@ -87,8 +87,7 @@ def google_search(name: str, *, limit: int = 8, timeout: int = 15) -> dict:
         src_el = it.find("{*}source")
         source = (src_el.text.strip() if src_el is not None and src_el.text else _domain(link) or "News")
         dom = _domain(link)
-        # Google News RSS links are redirect stubs on news.google.com — surface
-        # the actual publisher (from <source>) as the domain label instead.
+        # Google News RSS links are redirect stubs on news.google.com — surface the actual publisher instead
         if dom in ("", "news.google.com"):
             src_url = src_el.get("url") if src_el is not None else None
             dom = _domain(src_url) if src_url else source

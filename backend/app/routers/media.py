@@ -61,8 +61,7 @@ def submit_media(body: MediaIn, user: dict = Depends(require_active)):
 
 @router.get("/{job_id}")
 def poll_media(job_id: str, user: dict = Depends(require_active)):
-    # Tenant-scoped: a media dossier holds screening data, so one tenant must
-    # never be able to poll another's job_id and read the result payload.
+    # Tenant-scoped: a media dossier holds screening data, so one tenant must never poll another's job_id.
     job = jobs.get_for_tenant(job_id, user["company_id"])
     if not job:
         raise HTTPException(status_code=404, detail="Job not found or expired")

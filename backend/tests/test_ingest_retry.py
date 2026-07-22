@@ -39,7 +39,6 @@ def check(name, cond):
         print(f"  ✗ {name}")
 
 
-# --- stub out network / DB / snapshot side effects ---------------------------
 recorded = []          # (source, status, records, detail) rows
 download_calls = []    # one entry per _download attempt
 payload_plan = []      # per-attempt payload: bytes, or an Exception to raise
@@ -47,19 +46,21 @@ payload_plan = []      # per-attempt payload: bytes, or an Exception to raise
 sanctions.db.record_ingestion = lambda src, status, n, detail, *a: recorded.append(
     (src, status, n, detail))
 sanctions.db.source_hashes = lambda name: {}
+sanctions.db.get_source_sync_meta = lambda key: None
+sanctions.db.set_source_sync_meta = lambda *a, **k: None
 sanctions.delta.apply_delta = lambda name, incoming: {
     "added": len(incoming), "removed": 0, "updated": 0, "unchanged": 0}
 sanctions._snapshot = lambda *a: None
 
 
-def fake_download(url, dest, timeout=90):
+def fake_download(url, dest, *, timeout=90, etag=None, last_modified=None):
     download_calls.append(url)
     step = payload_plan[min(len(download_calls), len(payload_plan)) - 1]
     if isinstance(step, Exception):
         raise step
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(step)
-    return len(step)
+    return len(step), False, {}
 
 
 sanctions._download = fake_download
@@ -107,6 +108,26 @@ results = sanctions.ingest_all([missing, good])
 check("cycle returns both results", len(results) == 2)
 check("broken feed marked, not raised", results[0]["status"] in ("error", "partial"))
 check("healthy feed still completes ok", results[1]["status"] == "ok")
+
+print("\n[6] Conditional GET: cached ETag gets a 304, cache left untouched (polite re-sync)")
+del download_calls[:], recorded[:], payload_plan[:]
+sanctions.db.get_source_sync_meta = lambda key: {"etag": "abc123", "last_modified": None}
+sanctions.db.source_hashes = lambda name: {"E1": "h", "E2": "h"}
+
+
+def not_modified_download(url, dest, *, timeout=90, etag=None, last_modified=None):
+    download_calls.append((url, etag, last_modified))
+    return 0, True, {}
+
+
+sanctions._download = not_modified_download
+r = sanctions.ingest_source(SRC)
+check("conditional GET sent the cached ETag", download_calls[0][1] == "abc123")
+check("304 short-circuits to ok without re-parsing", r["status"] == "ok" and r.get("not_modified") is True)
+check("record count reflects the existing cache, not a fresh parse", r["records"] == 2)
+sanctions._download = fake_download
+sanctions.db.get_source_sync_meta = lambda key: None
+sanctions.db.source_hashes = lambda name: {}
 
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -52,8 +52,7 @@ def check(name, cond):
 
 
 db.init_db()
-# A watchlist record in the REAL database, visible through every session's
-# attached read path.
+# a watchlist record in the REAL database, visible through every session's attached read path
 db.upsert_entity(
     {
         "id": "TEST-SDN-1", "category": "SANCTIONS", "entity_type": "individual",
@@ -176,6 +175,70 @@ check("fresh quota for the new session", in_session(sid_c, demo.remaining_screen
 
 demo.close_session(sid_b)
 demo.close_session(sid_c)
+
+print("\n[5] Hidden unlimited demo identity")
+config.DEMO_UNLIMITED_EMAIL = "unlimited@kilalanin.io"
+config.DEMO_UNLIMITED_PASSWORD = "test-unlimited-secret"
+
+res_u = login(LoginIn(email=config.DEMO_UNLIMITED_EMAIL, password=config.DEMO_UNLIMITED_PASSWORD))
+sid_u = verify_token(res_u.token)["demo"]
+user_u = {"name": res_u.display_name, "email": res_u.email,
+          "company_id": res_u.company_id, "role": res_u.role, "status": "active"}
+check("unlimited login still returns a demo-flagged session", res_u.demo is True)
+check("unlimited login is flagged demo_unlimited", res_u.demo_unlimited is True)
+
+info = demo_info()
+check("GET /v1/auth/demo advertises only the standard account",
+      info["email"] == config.DEMO_EMAIL and info["email"] != config.DEMO_UNLIMITED_EMAIL)
+check("GET /v1/auth/demo response carries no unlimited-related key",
+      not any("unlimited" in k for k in info))
+
+# The whole point: run well past the standard 3-screening cap with zero quota errors.
+# Same subject on every call (re-screening is a legitimate, common action) — an appended
+# per-call suffix would just dilute the fuzzy-match score against the seeded entity.
+N = config.DEMO_SCREEN_LIMIT * 2
+for i in range(N):
+    r = screen_once(sid_u, user_u)
+    check(f"unlimited screening {i + 1}/{N} succeeded", r["hit_count"] >= 1)
+check("remaining_screens() reports no cap for the unlimited session",
+      in_session(sid_u, demo.remaining_screens) is None)
+check("batch pre-check never rejects the unlimited session",
+      in_session(sid_u, _reject_over_demo_quota, 999) is None)
+
+# A fresh STANDARD session is still capped at 3 — the hidden identity doesn't weaken it.
+# Built directly via create_session (fresh IP) rather than demo_login(), since sections
+# 2-4 already spent the shared "unknown" test-harness IP's per-IP session budget.
+sess_d = demo.create_session("203.0.113.11", unlimited=False)
+sid_d = sess_d["sid"]
+check("standard session is still capped at the configured limit",
+      in_session(sid_d, demo.remaining_screens) == config.DEMO_SCREEN_LIMIT)
+
+# create_session(unlimited=True) also skips the per-IP workspace-creation limiter that
+# protects the standard account — called directly (not through the rate-limited HTTP
+# login endpoint) so this isolates that one mechanism. Never touching _IP_SESSIONS means
+# it neither trips NOR consumes that budget, so it's checked against its own IP.
+extra = [demo.create_session("203.0.113.9", unlimited=True)
+         for _ in range(config.DEMO_IP_SESSION_LIMIT + 2)]
+check("unlimited create_session bypasses the per-IP workspace limiter",
+      len(extra) == config.DEMO_IP_SESSION_LIMIT + 2)
+
+# The limiter still protects the STANDARD account, from a separate IP so the count above
+# (which the unlimited path never recorded against) can't mask a regression here.
+std_ip = "203.0.113.10"
+std_sessions = [demo.create_session(std_ip, unlimited=False)
+                for _ in range(config.DEMO_IP_SESSION_LIMIT)]
+try:
+    demo.create_session(std_ip, unlimited=False)
+    check("standard sessions are still capped per-IP", False)
+except demo.DemoQuotaExceeded:
+    check("standard sessions are still capped per-IP", True)
+
+demo.close_session(sid_u)
+demo.close_session(sid_d)
+for s in extra:
+    demo.close_session(s["sid"])
+for s in std_sessions:
+    demo.close_session(s["sid"])
 
 print(f"\n{'='*50}\n  {PASS} passed, {FAIL} failed\n{'='*50}")
 sys.exit(1 if FAIL else 0)

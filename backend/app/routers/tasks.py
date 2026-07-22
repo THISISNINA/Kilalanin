@@ -20,10 +20,7 @@ from ..deps import require_active
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
 
-# Poll cadence hint for clients, so the interval lives with the server that
-# knows its own load rather than being hardcoded in the UI. While a task is
-# streaming LLM tokens (`partial` present), the hint tightens so the dossier
-# text reads as live typing instead of 1.2s slabs.
+# Poll cadence hint for clients; tightens while a task is streaming LLM tokens so the dossier reads as live typing.
 _POLL_HINT_MS = 1200
 _POLL_HINT_STREAMING_MS = 350
 

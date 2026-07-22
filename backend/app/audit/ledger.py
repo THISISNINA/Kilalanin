@@ -1,21 +1,4 @@
-"""
-Tamper-evident audit ledger.
-
-Every action against the API (screen performed, analyst note, status change,
-override, settings change) is appended to a hash-chained ledger. Each entry
-stores:
-
-    entry_hash = SHA-256( prev_hash || canonical_json(payload) )
-
-Because each hash binds the previous hash, changing or deleting any historical
-row invalidates every subsequent hash — making tampering detectable via
-`verify_chain()`. This is a data-integrity control, not a substitute for
-access control or encryption.
-
-The module is storage-agnostic and pure-stdlib: `append()` computes the hash
-given the previous hash; the DB layer persists the row. `verify_chain()` walks
-an ordered sequence of rows and returns the first break (if any).
-"""
+"""Tamper-evident audit ledger: entry_hash = SHA-256(prev_hash || canonical_json(payload)); each hash binds the previous one, so altering/deleting a historical row invalidates every subsequent hash, detectable via `verify_chain()`."""
 
 from __future__ import annotations
 
@@ -28,11 +11,7 @@ GENESIS_HASH = "0" * 64
 
 
 def _canonical(payload: dict) -> str:
-    """Deterministic JSON: sorted keys, no whitespace, stable separators.
-
-    Determinism is essential — the hash must be reproducible byte-for-byte when
-    the chain is re-verified later.
-    """
+    """Deterministic JSON (sorted keys, no whitespace) so the hash is reproducible byte-for-byte on re-verification."""
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -80,8 +59,7 @@ def build_entry(
 ) -> LedgerEntry:
     """Construct (but do not persist) the next ledger entry."""
     recorded_at = recorded_at or datetime.now(timezone.utc).isoformat()
-    # The hashed material includes the chain-relevant metadata so it can't be
-    # swapped between rows without detection.
+    # Hashed material includes chain-relevant metadata so it can't be swapped between rows undetected.
     hashed_payload = {
         "seq": seq,
         "action": action,
@@ -106,13 +84,7 @@ def build_entry(
 
 
 def verify_chain(rows: list[dict]) -> dict:
-    """Verify an ordered list of ledger rows.
-
-    Each row is a dict with keys: seq, action, actor, resource_type,
-    resource_id, payload (JSON string), recorded_at, prev_hash, entry_hash.
-
-    Returns {"valid": bool, "checked": int, "broken_at": seq|None, "reason": str}.
-    """
+    """Verify an ordered list of ledger rows; returns {"valid", "checked", "broken_at", "reason"}."""
     prev = GENESIS_HASH
     for i, row in enumerate(rows):
         if row["prev_hash"] != prev:

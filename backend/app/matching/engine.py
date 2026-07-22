@@ -1,12 +1,4 @@
-"""
-Matching engine — ties fuzzy name matching to the configurable threshold and
-identifier corroboration, producing MatchResult objects for the risk engine.
-
-`screen()` is deliberately storage-agnostic: it takes the query subject and an
-iterable of candidate records (already loaded from the DB), so it can be unit
-tested with in-memory fixtures and reused by both the individual and entity
-screening flows.
-"""
+"""Matching engine: ties fuzzy name matching to the configurable threshold and identifier corroboration, producing MatchResult objects for the risk engine. `screen()` is storage-agnostic (takes an iterable of candidates already loaded from the DB) so it stays unit-testable and reusable across screening flows."""
 
 from __future__ import annotations
 
@@ -21,10 +13,7 @@ from .risk import MatchResult
 MIN_THRESHOLD = 0.60
 MAX_THRESHOLD = 1.00
 
-# The analyst UI no longer exposes a raw percentage. It exposes a Match Mode
-# toggle, which maps to one of these internal thresholds:
-#   * exact — strict: only true (normalised-equal / near-identical) matches.
-#   * fuzzy — tolerant: catches minor spelling variants & transliterations.
+# The analyst UI exposes a Match Mode toggle (not a raw percentage), mapped to these internal thresholds.
 MODE_THRESHOLDS = {"exact": 1.00, "fuzzy": 0.85}
 DEFAULT_MODE = "fuzzy"
 
@@ -47,8 +36,7 @@ class Subject:
     national_id: str | None = None
     registry_code: str | None = None            # corporate registry / tax ID
     aliases: list[str] = field(default_factory=list)
-    # Strip low-value corporate words ("Ltd", "Inc", "Co") before matching.
-    # Defaults to True for entities; the corporate UI exposes this as a toggle.
+    # Strip low-value corporate words ("Ltd", "Inc", "Co") before matching; defaults to True for entities, exposed as a toggle in the corporate UI.
     strip_noise: bool | None = None
 
     def noise_enabled(self) -> bool:
@@ -92,12 +80,10 @@ def clamp_threshold(value: float) -> float:
 
 
 def _identifier_overlap(subject: Subject, candidate: Candidate) -> tuple[list[str], list[str]]:
-    """Return (matched_identifiers, missing_identifiers) for corroboration.
-
-    An identifier is 'matched' only when both sides supply it AND they agree.
-    An identifier is 'missing' when the subject did not supply it OR the
-    candidate record has no value to compare — this drives homonym escalation.
-    """
+    """Return (matched_identifiers, missing_identifiers) for corroboration; 'missing' (subject or candidate lacks a value) drives homonym escalation.
+    Entities never carry date of birth, passport, national ID, or nationality — those
+    are individual-specific, so a corporate subject never accrues a 'missing' penalty
+    for them (a positive match still counts, e.g. a registry ID happening to align)."""
     matched: list[str] = []
     missing: list[str] = []
     pairs = {
@@ -111,13 +97,12 @@ def _identifier_overlap(subject: Subject, candidate: Candidate) -> tuple[list[st
             if str(s_val).strip().lower() == str(c_val).strip().lower():
                 matched.append(ident)
             # a positive disagreement is neither 'matched' nor 'missing'
-        else:
+        elif not subject.entity:
             missing.append(ident)
     return matched, missing
 
 
-# Shared scoring pool, created on first use. One pool for the process — a
-# per-request pool would pay thread startup on every screen.
+# Shared scoring pool, created on first use — a per-request pool would pay thread startup on every screen.
 _SCORING_POOL: ThreadPoolExecutor | None = None
 _POOL_LOCK = threading.Lock()
 
@@ -143,8 +128,7 @@ def _score_chunk(
     th: float,
     chunk: list[Candidate],
 ) -> list[MatchResult]:
-    """Score one slice of candidates. Pure function of its arguments, so chunks
-    can run on any thread in any order without sharing state."""
+    """Score one slice of candidates; pure function of its arguments, so chunks can run on any thread in any order without sharing state."""
     results: list[MatchResult] = []
     for cand in chunk:
         cand_names = cand.names or [cand.primary_name]
@@ -177,12 +161,7 @@ def _score_chunk(
 
 
 def _watchlist_chunks(candidates: list[Candidate], workers: int) -> list[list[Candidate]]:
-    """Partition candidates by source watchlist, then split oversized lists.
-
-    Grouping by source is what makes the fan-out "check every enabled watchlist
-    concurrently" rather than an arbitrary shard; the secondary split keeps one
-    dominant list (e.g. OFAC SDN at 10x the others) from serialising the run.
-    """
+    """Partition candidates by source watchlist, then split oversized lists so one dominant list (e.g. OFAC SDN at 10x the others) can't serialise the run."""
     by_source: dict[str, list[Candidate]] = {}
     for c in candidates:
         by_source.setdefault(c.source, []).append(c)
@@ -200,16 +179,7 @@ def screen(
     *,
     threshold: float = 0.80,
 ) -> list[MatchResult]:
-    """Score every candidate against the subject; return those >= threshold.
-
-    The subject's aliases are considered, and the best-scoring alias/name pair
-    is used. Never auto-clears or auto-blocks; simply returns scored candidates.
-
-    Enabled watchlists are checked concurrently: candidates are partitioned by
-    source list and scored on a shared thread pool. Output is deterministic
-    regardless of chunking — results carry no ordering state and the final sort
-    breaks score ties on entity_id.
-    """
+    """Score every candidate (best-scoring alias/name pair) against the subject and return those >= threshold; never auto-clears or auto-blocks. Candidates are partitioned by source list and scored concurrently, with output deterministic regardless of chunking (final sort breaks score ties on entity_id)."""
     from .. import config
 
     th = clamp_threshold(threshold)

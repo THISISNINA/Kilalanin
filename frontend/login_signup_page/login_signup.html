@@ -8,13 +8,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="../shared/api-client.js?v=20260719d"></script>
+  <script src="../shared/auth-guard.js?v=1" data-mode="public"></script>
 </head>
 <body>
 
   <header class="nav">
     <a href="#" class="nav__logo" aria-label="Kilalanin home">
       <svg class="nav__logo-icon" viewBox="0 0 40 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="40" height="32" rx="3" fill="#1a1a6e"/>
+        <rect width="40" height="32" rx="3" fill="#2F80ED"/>
         <polygon points="16,6 4,16 16,26" fill="white"/>
         <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
       </svg>
@@ -53,6 +55,7 @@
             <span class="demo-banner__badge">Public demo</span>
             <span class="demo-banner__hint">shared account · private session</span>
           </div>
+          <p class="demo-banner__note demo-banner__note--lead">Since this is a demo, an account is provided for you below — already filled in, just hit Log in.</p>
           <dl class="demo-banner__creds">
             <div class="demo-banner__row"><dt>Email</dt><dd id="demo-email">—</dd></div>
             <div class="demo-banner__row"><dt>Password</dt><dd id="demo-password">—</dd></div>

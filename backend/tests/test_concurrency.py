@@ -1,17 +1,4 @@
-"""
-Multi-process verification of SQLite write serialization + cache invalidation.
-
-Runs with no third-party dependencies:
-    python3 backend/tests/test_concurrency.py
-
-These use REAL processes (multiprocessing, spawn), not threads. That is the
-whole point: the bugs under test are the ones that appear precisely when the
-process-local threading.Lock in db.py stops covering the other appenders, i.e.
-the moment `uvicorn --workers N` replaces `uvicorn`. A threaded test would share
-that lock and pass while production burned.
-
-Every process here is a stand-in for one uvicorn worker on the same host.
-"""
+"""Multi-process (not threaded) verification of SQLite write serialization + cache invalidation — threads would share process-local locks and pass while production burned; each process here stands in for one uvicorn worker."""
 
 import multiprocessing as mp
 import os
@@ -20,9 +7,7 @@ import sys
 import tempfile
 import time
 
-# Point the app at a scratch DB BEFORE importing anything that reads config.
-# Guarded, because `spawn` re-imports this module in every child: the child must
-# inherit the parent's path, not mkdtemp a second database of its own.
+# Guarded: `spawn` re-imports this module in every child, which must inherit the parent's DB path rather than mkdtemp a second one.
 if "KILALA_DB" not in os.environ:
     os.environ["KILALA_DB"] = os.path.join(
         tempfile.mkdtemp(prefix="kilalanin-concurrency-"), "test.db"
@@ -47,20 +32,10 @@ def check(name, cond):
         print(f"  ✗ {name}")
 
 
-# ── Worker bodies ────────────────────────────────────────────────────────────
-# Top-level and picklable, as `spawn` requires. Each runs in its own process.
+# Worker bodies must be top-level and picklable, as `spawn` requires; each runs in its own process.
 
 def _append_legacy(worker_id, count, barrier, out_q):
-    """Faithful replica of the PRE-FIX append_audit: tail read outside any txn.
-
-    This is the control. It exists so the fix's test cannot pass vacuously — if
-    this does not collide, the assertion below proves nothing.
-
-    The sleep is not a cheat, it is the production window drawn to scale. In
-    services.py the gap between reserving state and inserting it spans the
-    narrative LLM calls; 20ms merely makes a real race observable in a test that
-    must not be flaky.
-    """
+    """Control replica of the PRE-FIX append_audit (tail read outside any txn) — proves the race is real, so the fixed version's test isn't vacuous."""
     errors = []
     barrier.wait()
     for i in range(count):
@@ -127,8 +102,7 @@ def _cache_node(company_id, ready_q, go_evt, result_q):
     finally:
         conn.close()
 
-    # Order matters: read the cache BEFORE company_status(), which would
-    # repopulate it on the miss we are trying to observe.
+    # read the cache before company_status(), which would repopulate it on the miss being observed
     cached_after = cache._tenant_status.get(company_id)
     result_q.put({
         "events": events,
@@ -179,7 +153,6 @@ def _run(target, args_list):
     return procs
 
 
-# ── Tests ────────────────────────────────────────────────────────────────────
 
 def main():
     db.init_db()
@@ -269,8 +242,7 @@ def main():
         after = conn.execute("SELECT COUNT(*) c FROM cache_invalidations").fetchone()["c"]
     check("publish() rolls back with its transaction (no phantom events)", after == before)
 
-    # AUTOINCREMENT must not recycle the max id after the reaper deletes it,
-    # or a live cursor would step straight over the next event.
+    # AUTOINCREMENT must not recycle the max id after the reaper deletes it, or a live cursor would step over the next event
     with db.writer() as conn:
         invalidation.publish(conn, "probe", "a")
     with db.cursor() as conn:
@@ -383,7 +355,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # spawn everywhere: it is macOS's default, and fork would let children
-    # inherit parent state that real uvicorn workers never share.
+    # spawn everywhere: fork would let children inherit parent state that real uvicorn workers never share
     mp.set_start_method("spawn", force=True)
     sys.exit(main())

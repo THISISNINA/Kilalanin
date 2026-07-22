@@ -140,6 +140,16 @@ CREATE TABLE IF NOT EXISTS ingestion_runs (
     finished_at   TEXT
 );
 
+-- Conditional-GET cache (ETag / Last-Modified) per source, so a host whose file
+-- hasn't changed since our last successful sync only has to answer a cheap 304
+-- instead of re-serving the whole feed every cycle.
+CREATE TABLE IF NOT EXISTS source_sync_meta (
+    source_key    TEXT PRIMARY KEY,
+    etag          TEXT,
+    last_modified TEXT,
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Delta processing ledger: per-run add/remove/update counts (hourly refresh) --
 CREATE TABLE IF NOT EXISTS ingestion_deltas (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -167,10 +177,25 @@ CREATE TABLE IF NOT EXISTS whitelist (
 );
 CREATE INDEX IF NOT EXISTS idx_whitelist_subject ON whitelist(subject_key);
 
+-- Atomic id sequences. A plain "SELECT COUNT(*) FROM screenings" then format is a
+-- read-then-write race under concurrent screenings (two callers can compute the same
+-- next id); this table lets db.next_case_id() / db.next_system_id() increment-and-read
+-- in one BEGIN IMMEDIATE transaction instead.
+-- Keyed by (company_id, name) rather than name alone so a per-tenant sequence (system_id)
+-- and a global sequence (case_id, which lives under company_id='') can coexist without
+-- two tenants' counters colliding on the primary key.
+CREATE TABLE IF NOT EXISTS counters (
+    company_id    TEXT    NOT NULL DEFAULT '',
+    name          TEXT    NOT NULL,
+    value         INTEGER NOT NULL,
+    PRIMARY KEY (company_id, name)
+);
+
 -- Screening cases (one per POST /v1/screen) ----------------------------------
 CREATE TABLE IF NOT EXISTS screenings (
-    id            TEXT    PRIMARY KEY,          -- CASE-000841 (system id)
+    id            TEXT    PRIMARY KEY,          -- CASE-000841: internal cross-tenant key (FK target for matches/dispositions/audit); never shown to users
     company_id    TEXT,                         -- tenant isolation (FK-style; backfilled from owner)
+    system_id     TEXT,                         -- SYSTEM-000001: per-tenant sequential internal id (db.next_system_id); NOT surfaced in the UI, search, or reports — kept only so no cross-tenant PK collision is possible
     client_case_id TEXT,                        -- analyst-entered custom Case ID (mandatory in UI)
     inquiry_ref   TEXT,                         -- analyst-entered Reference / Report ID
     batch_id      TEXT,
@@ -190,6 +215,10 @@ CREATE TABLE IF NOT EXISTS screenings (
 CREATE INDEX IF NOT EXISTS idx_screenings_owner ON screenings(owner);
 -- NOTE: idx_screenings_company_created is created in db._migrate_tenancy() AFTER
 -- the company_id column is guaranteed to exist (pre-tenancy DBs lack it).
+-- NOTE: idx_screenings_company_system is created in db._migrate_system_id_backfill()
+-- AFTER the system_id column is guaranteed to exist (pre-feature DBs lack it). system_id
+-- itself is internal-only (see the column comment above) and is not part of the
+-- analyst-facing search (db.search_screenings searches client_case_id/inquiry_ref/subject_name).
 
 -- Analyst dispositions on a case / alert (routing workflow) ------------------
 CREATE TABLE IF NOT EXISTS dispositions (
@@ -202,6 +231,21 @@ CREATE TABLE IF NOT EXISTS dispositions (
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_dispositions_screening ON dispositions(screening_id);
+
+-- Analyst dispositions on Google/open-source search results (advisory only —
+-- kept separate from `dispositions` so closing a Google result never feeds
+-- into the §4 hit-adjudication state machine / case status derivation).
+CREATE TABLE IF NOT EXISTS google_dispositions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    screening_id  TEXT    NOT NULL REFERENCES screenings(id) ON DELETE CASCADE,
+    result_url    TEXT    NOT NULL,
+    result_title  TEXT,
+    disposition   TEXT    NOT NULL,             -- FALSE_POSITIVE | TRUE_MATCH | PARTIAL_MATCH
+    justification TEXT    NOT NULL,
+    analyst       TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_google_dispositions_screening ON google_dispositions(screening_id);
 
 -- Individual matches attached to a screening ---------------------------------
 CREATE TABLE IF NOT EXISTS matches (
@@ -225,6 +269,7 @@ CREATE INDEX IF NOT EXISTS idx_matches_screening ON matches(screening_id);
 -- Ongoing monitoring schedules -----------------------------------------------
 CREATE TABLE IF NOT EXISTS monitoring (
     id            TEXT    PRIMARY KEY,          -- MON-0001
+    company_id    TEXT,                         -- tenant isolation (backfilled in db._migrate_monitoring_tenancy())
     screening_id  TEXT    REFERENCES screenings(id) ON DELETE SET NULL,
     subject_name  TEXT    NOT NULL,
     subject_data  TEXT    NOT NULL,             -- JSON re-screen payload
@@ -236,6 +281,8 @@ CREATE TABLE IF NOT EXISTS monitoring (
     last_run_at   TEXT,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+-- NOTE: idx_monitoring_company is created in db._migrate_monitoring_tenancy() AFTER
+-- the company_id column is guaranteed to exist (pre-tenancy DBs lack it).
 
 -- Tamper-evident audit ledger (SHA-256 hash chain) ---------------------------
 CREATE TABLE IF NOT EXISTS audit_log (

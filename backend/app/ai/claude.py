@@ -1,26 +1,4 @@
-"""
-AI layer — engine-agnostic compliance intelligence.
-
-Primary engine is a **local, 100% free Ollama** model (llama3.1) reached over its
-OpenAI-compatible endpoint (see ai/local_llm.py). Anthropic Claude is an optional
-secondary engine when a key is configured. Engine order is driven by
-`config.AI_ENGINE` ("local" | "claude" | "offline").
-
-Responsibilities:
-  1. compliance_narrative()  – per-hit narrative: what was found, why the risk
-     level, which identifiers are missing (homonym management), next steps.
-  2. classify_pep() / classify_adverse_media() / classify_media_batch() –
-     classify scraped/searched text into PEP roles and adverse-media categories.
-  3. ai_search_intelligence() – structured "AI Search" dossier (executive
-     summary, localized risk assessment, corporate/political associations).
-
-When no engine is reachable (Ollama down, no key, or a timeout), every function
-degrades to a deterministic, professionally-worded fallback — never a raw
-placeholder tag — so the pipeline stays presentable and never blocks.
-
-The AI is advisory only: it explains and recommends. It never sets the final
-disposition — a human analyst does that.
-"""
+"""AI layer: engine-agnostic compliance intelligence (local Ollama, Claude, and Groq are all optional, ordered via config.AI_ENGINE); every function degrades to a deterministic fallback narrative when no engine is reachable."""
 
 from __future__ import annotations
 
@@ -28,7 +6,7 @@ import json
 import logging
 
 from .. import config
-from . import local_llm
+from . import groq_llm, local_llm
 
 log = logging.getLogger("kilalanin.ai")
 
@@ -58,18 +36,23 @@ def _claude_available() -> bool:
     return _get_client() is not None
 
 
+_ALL_ENGINES = ["local", "groq", "claude"]
+
+
 def _engine_order() -> list[str]:
     if config.AI_ENGINE == "offline":
         return []
-    if config.AI_ENGINE == "claude":
-        return ["claude", "local"]
-    return ["local", "claude"]  # default: local Ollama first
+    if config.AI_ENGINE in _ALL_ENGINES:
+        return [config.AI_ENGINE] + [e for e in _ALL_ENGINES if e != config.AI_ENGINE]
+    return list(_ALL_ENGINES)
 
 
 def ai_available() -> bool:
-    """True if any live engine can serve (local Ollama up, or Claude keyed)."""
+    """True if any live engine can serve (local Ollama up, Groq keyed, or Claude keyed)."""
     for eng in _engine_order():
         if eng == "local" and local_llm.local_available():
+            return True
+        if eng == "groq" and groq_llm.groq_available():
             return True
         if eng == "claude" and _claude_available():
             return True
@@ -83,6 +66,9 @@ def engine_status() -> dict:
         if eng == "local" and local_llm.local_available():
             active = f"local:{config.OLLAMA_MODEL}"
             break
+        if eng == "groq" and groq_llm.groq_available():
+            active = f"groq:{config.GROQ_MODEL}"
+            break
         if eng == "claude" and _claude_available():
             active = f"claude:{config.CLAUDE_MODEL}"
             break
@@ -91,22 +77,15 @@ def engine_status() -> dict:
         "preference": config.AI_ENGINE,
         "local_model": config.OLLAMA_MODEL,
         "local_up": local_llm.local_available(),
+        "groq_model": config.GROQ_MODEL,
+        "groq_keyed": groq_llm.groq_available(),
         "claude_keyed": _claude_available(),
     }
 
 
 def _generate(system: str, user: str, *, max_tokens: int = 700, json_mode: bool = False,
               on_token=None) -> str:
-    """Run a single generation through the configured engine chain.
-
-    Tries each engine in `_engine_order()`; returns the first success. Raises
-    AIUnavailable if every engine is unreachable or errors, so callers can drop
-    to their deterministic fallback.
-
-    `on_token(text_so_far)` streams the local engine's generation as it is
-    produced; the Claude path returns whole (it is the secondary engine and the
-    live feed is a local-LLM UX feature).
-    """
+    """Try each engine in `_engine_order()`; raise AIUnavailable if all fail so callers can fall back."""
     last_exc: Exception | None = None
     for eng in _engine_order():
         try:
@@ -115,6 +94,11 @@ def _generate(system: str, user: str, *, max_tokens: int = 700, json_mode: bool 
                     continue
                 return local_llm.chat(system, user, max_tokens=max_tokens,
                                       json_mode=json_mode, on_token=on_token)
+            if eng == "groq":
+                if not groq_llm.groq_available():
+                    continue
+                return groq_llm.chat(system, user, max_tokens=max_tokens,
+                                     json_mode=json_mode, on_token=on_token)
             if eng == "claude":
                 client = _get_client()
                 if client is None:
@@ -127,6 +111,12 @@ def _generate(system: str, user: str, *, max_tokens: int = 700, json_mode: bool 
                     messages=[{"role": "user", "content": user}],
                 )
                 return "".join(b.text for b in resp.content if b.type == "text").strip()
+        except groq_llm.RateLimitError as exc:
+            # Distinct from the generic warning below: this is the expected, common failure
+            # mode of a free-tier key, not an outage — worth its own log signature so it's
+            # easy to tell apart from a real Groq/network fault when reading logs.
+            last_exc = exc
+            log.warning("Groq rate limit reached, falling back to search + template screening (%s)", exc)
         except Exception as exc:  # noqa: BLE001
             last_exc = exc
             log.warning("%s engine failed (%s) — trying next / fallback", eng, exc)
@@ -143,7 +133,6 @@ def _loads_lenient(text: str):
     try:
         return json.loads(text)
     except Exception:  # noqa: BLE001
-        # Salvage the first {...} or [...] block.
         for open_c, close_c in (("[", "]"), ("{", "}")):
             i, j = text.find(open_c), text.rfind(close_c)
             if 0 <= i < j:
@@ -167,17 +156,11 @@ SYSTEM_PROMPT = (
 
 
 def _offline_narrative(subject_name: str, match: dict, risk_level: str) -> str:
-    """Polished, deterministic narrative used when no AI key is configured.
-
-    Reads as a professional Local Rules Engine finding — no raw "[Offline …]"
-    placeholder — so the exported report and case view stay presentable even
-    without ANTHROPIC_API_KEY.
-    """
+    """Deterministic narrative used when no AI key is configured; reads as a professional finding, never a raw placeholder."""
     missing = match.get("missing_identifiers") or []
     program = match.get("program") or match.get("source") or "the designated program"
     pct = f"{match['score']:.0%}"
 
-    # Human-readable marker list, e.g. "DOB, Passport, Nationality".
     label = {
         "date_of_birth": "DOB", "passport_no": "Passport",
         "national_id": "ID", "nationality": "Nationality",
@@ -209,10 +192,7 @@ def _offline_narrative(subject_name: str, match: dict, risk_level: str) -> str:
 
 def compliance_narrative(subject_name: str, match: dict, risk_level: str, risk_score: int,
                          on_token=None) -> str:
-    """Generate a compliance narrative for a single hit.
-
-    `on_token(text_so_far)` receives the draft as it streams off the local
-    model, so the UI can render the dossier in real time."""
+    """Generate a compliance narrative for a single hit; `on_token` streams the draft as it's produced."""
     user = (
         f"Subject screened: {subject_name}\n"
         f"Candidate match: {match['matched_name']}\n"
@@ -233,12 +213,7 @@ def compliance_narrative(subject_name: str, match: dict, risk_level: str, risk_s
 
 
 def classify_pep(name: str, scraped_text: str) -> dict:
-    """Classify whether scraped/searched text indicates a PEP and which role.
-
-    Returns {is_pep, role, tier, rationale}. When no engine is reachable, returns
-    a conservative 'undetermined' finding (no raw placeholder tag) so the analyst
-    still reviews manually.
-    """
+    """Classify whether scraped/searched text indicates a PEP and which role; falls back to a conservative 'undetermined' finding."""
     system = (
         "Classify whether the person is a Politically Exposed Person (PEP). "
         "Roles: head of state, minister, judge, military official, diplomat, "
@@ -261,7 +236,6 @@ def classify_pep(name: str, scraped_text: str) -> dict:
         }
 
 
-# Keyword map for the offline / no-key fallback classifier.
 _MEDIA_KEYWORDS = {
     "money_laundering": ["money launder", "laundering", "aml"],
     "fraud": ["fraud", "ponzi", "scam", "embezzl"],
@@ -306,11 +280,7 @@ def _offline_media(name: str, articles: list[dict]) -> list[dict]:
 
 
 def classify_media_batch(name: str, articles: list[dict]) -> list[dict]:
-    """Classify a batch of news articles about `name` in a single call.
-
-    Returns one {categories, risk, summary} per input article (same order).
-    Falls back to a deterministic keyword classifier without an API key.
-    """
+    """Classify a batch of news articles about `name` in one call; falls back to a deterministic keyword classifier without an API key."""
     from ..ingestion.sources import ADVERSE_MEDIA_CATEGORIES
 
     if not articles:
@@ -372,7 +342,6 @@ def classify_adverse_media(name: str, article_text: str) -> dict:
         }
 
 
-# ── AI Search: structured intelligence dossier ───────────────────────────────
 INTEL_SYSTEM = (
     "You are a senior AML/CFT intelligence analyst. Given a screened subject and "
     "the evidence gathered (watchlist matches and open-source news), produce a "
@@ -386,9 +355,7 @@ INTEL_SYSTEM = (
 
 
 def _offline_intel(name: str, matches: list[dict], articles: list[dict], risk_level: str) -> dict:
-    """Deterministic dossier used when no live engine is reachable.
-
-    Reads as a polished Local Rules Engine brief — no raw placeholder tags."""
+    """Deterministic dossier used when no live engine is reachable; reads as a polished brief, never a raw placeholder."""
     top = max((m.get("score", 0) for m in matches), default=0)
     lists = sorted({m.get("source") for m in matches if m.get("source")})
     n_media = len(articles or [])
@@ -426,11 +393,7 @@ def _offline_intel(name: str, matches: list[dict], articles: list[dict], risk_le
 def ai_search_intelligence(name: str, *, matches: list[dict] | None = None,
                            articles: list[dict] | None = None,
                            risk_level: str = "MEDIUM") -> dict:
-    """Produce the structured 'AI Search' dossier for a subject.
-
-    Returns {engine, executive_summary, risk_assessment[], associations[]}.
-    Falls back to a deterministic professional brief when no engine is reachable.
-    """
+    """Produce the structured 'AI Search' dossier for a subject; falls back to a deterministic brief when no engine is reachable."""
     matches = matches or []
     articles = articles or []
     match_lines = "\n".join(

@@ -1,14 +1,4 @@
-"""
-Populate the local cache with REAL data from the live official sources.
-
-    python3 -m app.ingestion.bootstrap            # all bulk sources
-    python3 -m app.ingestion.bootstrap ofac_sdn un_sc fbi_wanted   # a subset
-
-This is the "replace the demo seed with real ingestion" entry point. It runs the
-same fault-tolerant `ingest_source` used by the daily worker, so any source that
-is unreachable from the current network is skipped safely (the cache keeps
-whatever it already had) and the reachable ones populate real records.
-"""
+"""Populate the local cache with real data from live official sources, via the same fault-tolerant ingest_source used by the daily worker."""
 
 from __future__ import annotations
 

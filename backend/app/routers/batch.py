@@ -39,8 +39,7 @@ from .screen import ScreenIn
 router = APIRouter(prefix="/v1/screen", tags=["screening"])
 
 MAX_CHUNK = 200
-# Read the body in 64 KB slices — big enough to be efficient, small enough that
-# the overshoot past the cap before we bail is negligible.
+# 64 KB slices: big enough to be efficient, small enough that the overshoot past the cap is negligible.
 _READ_CHUNK = 64 * 1024
 
 
@@ -74,19 +73,13 @@ async def _read_capped(file: UploadFile, limit: int) -> bytes:
 
 class BatchIn(BaseModel):
     records: list[ScreenIn] = Field(min_length=1)
-    # Narratives are skipped by default in batch for throughput; the analyst
-    # regenerates them when opening a flagged case.
+    # Skipped by default in batch for throughput; the analyst regenerates them when opening a flagged case.
     with_narratives: bool = False
 
 
 @router.post("/batch/parse")
 async def batch_parse(file: UploadFile = File(...), user: dict = Depends(require_active)):
-    """Parse an uploaded CSV / XLSX / XLS roster into screening records.
-
-    Excel (.xlsx, .xls) is read natively on the backend (openpyxl / xlrd) so the
-    analyst can upload spreadsheets directly. Returns hybrid-template records +
-    per-row validation errors; the client then streams the records to /batch.
-    """
+    """Parse an uploaded CSV / XLSX / XLS roster into hybrid-template screening records + per-row validation errors."""
     name = (file.filename or "").lower()
     if not name.endswith((".csv", ".xlsx", ".xls")):
         raise HTTPException(status_code=415, detail="Upload a .csv, .xlsx or .xls file.")
@@ -180,8 +173,7 @@ def _reject_over_demo_quota(rows: int) -> None:
             status_code=403,
             detail=(
                 f"Demo limit: {remaining} screening(s) left in this session, but the "
-                f"roster has {rows} rows. Trim the roster, or log out and back in "
-                "for a fresh demo workspace."
+                f"roster has {rows} rows. Trim the roster, or sign up for full access."
             ),
         )
 
@@ -234,12 +226,7 @@ def _run_batch(report, records: list[ScreenIn], user: dict, with_narratives: boo
 
 @router.post("/batch/async", status_code=202)
 def batch_screen_async(body: BatchIn, user: dict = Depends(require_active)):
-    """Submit a roster for background screening.
-
-    Returns 202 + task_id immediately; poll GET /api/v1/tasks/{task_id} for
-    progress and the final result. This is the path for big rosters and for any
-    run with AI narratives enabled — both are far too slow to hold a request open.
-    """
+    """Submit a roster for background screening; returns 202 + task_id, poll GET /api/v1/tasks/{task_id} for progress."""
     if len(body.records) > config.BATCH_MAX_ROWS:
         raise HTTPException(status_code=400, detail={
             "error": "too_many_rows",

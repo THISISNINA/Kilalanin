@@ -1,26 +1,4 @@
-"""
-Batch upload parser — CSV, XLSX and legacy XLS.
-
-Reads an uploaded roster (any of the three formats) into normalized screening
-records using the hybrid template:
-
-  Case ID* | Reference / Report ID* | EntityType* (Individual/Corporate) |
-  [Individual: Full Name, Date of Birth, Nationality, National ID Number,
-   Passport No.] | [Corporate: Entity Name, Registry / Tax ID,
-   Country of Registration, Aliases]
-
-The other block may be left entirely blank depending on EntityType — the parser
-handles that gracefully and validates each row, returning per-row errors rather
-than failing the whole file.
-
-MEMORY DISCIPLINE
-Rows are pulled through a generator (`iter_rows`) and validated one at a time, so
-a rejected file is abandoned at the row that breaks the limit instead of after
-materialising the whole sheet. Exceeding the row cap raises BatchTooLarge rather
-than silently truncating: an analyst who uploads 1,500 names and is handed 1,000
-screening results with no warning has a compliance gap — 500 unscreened subjects
-they believe were checked.
-"""
+"""Batch upload parser (CSV/XLSX/XLS) for the hybrid Individual/Corporate template; rows stream through a generator and an oversized roster raises BatchTooLarge rather than silently truncating, since a truncated batch would leave subjects unscreened with no warning."""
 
 from __future__ import annotations
 
@@ -38,13 +16,11 @@ _COLS = {
     "entitytype": "entity_type", "entitytype*": "entity_type", "entity type": "entity_type",
     "entitytype* (individual/corporate)": "entity_type",
     "entity type (individual/corporate)": "entity_type", "type": "entity_type",
-    # individual block
     "full name": "full_name", "name": "full_name", "subject name": "full_name",
     "date of birth": "date_of_birth", "dob": "date_of_birth", "birth date": "date_of_birth",
     "nationality": "nationality", "citizenship": "nationality",
     "national id number": "national_id", "national id": "national_id", "id number": "national_id",
     "passport no.": "passport_no", "passport no": "passport_no", "passport": "passport_no",
-    # corporate block
     "entity name": "entity_name", "registered entity name": "entity_name",
     "registry / tax id": "registry_code", "registry/tax id": "registry_code",
     "registry": "registry_code", "tax id": "registry_code",
@@ -58,8 +34,7 @@ TEMPLATE_HEADERS = [
     "Entity Name", "Registry / Tax ID", "Country of Registration", "Aliases",
 ]
 
-# Kept as a module alias so existing importers keep working; the tunable of
-# record is config.BATCH_MAX_ROWS.
+# Kept as a module alias so existing importers keep working; the tunable of record is config.BATCH_MAX_ROWS.
 MAX_ROWS = config.BATCH_MAX_ROWS
 
 
@@ -93,17 +68,14 @@ def _parse_dob(raw: str | None):
 
 
 def _rows_from_csv(data: bytes) -> Iterator[list[str]]:
-    # csv.reader over a stream yields one row at a time; only the decoded text is
-    # held, never a list of every parsed row.
+    # csv.reader yields one row at a time; only the decoded text is held, never a list of every parsed row.
     text = data.decode("utf-8-sig", errors="replace")
     yield from csv.reader(io.StringIO(text))
 
 
 def _rows_from_xlsx(data: bytes) -> Iterator[list[str]]:
     import openpyxl
-    # read_only + values_only streams the sheet's XML rather than building a cell
-    # object graph — the difference between ~10 MB and hundreds of MB of RAM on a
-    # large roster. Closing the workbook releases the parser's buffers.
+    # read_only + values_only streams the sheet's XML rather than building a cell object graph — the difference between ~10MB and hundreds of MB of RAM on a large roster.
     wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
         ws = wb.active
@@ -115,9 +87,7 @@ def _rows_from_xlsx(data: bytes) -> Iterator[list[str]]:
 
 def _rows_from_xls(data: bytes) -> Iterator[list[str]]:
     import xlrd
-    # Legacy .xls has no streaming reader — xlrd builds the whole book in memory.
-    # The upload size cap is the real protection for this format; we still yield
-    # row-by-row so the caller's early abort avoids building records on top of it.
+    # Legacy .xls has no streaming reader (xlrd builds the whole book in memory); the upload size cap is the real protection here.
     book = xlrd.open_workbook(file_contents=data)
     try:
         sheet = book.sheet_by_index(0)
@@ -138,18 +108,10 @@ def iter_rows(filename: str, data: bytes) -> Iterator[list[str]]:
 
 
 def parse_upload(filename: str, data: bytes, max_rows: int | None = None) -> dict:
-    """Parse an uploaded file into {records, errors, count}.
-
-    `records` are ScreenIn-shaped dicts ready to POST to /v1/screen/batch;
-    `errors` list per-row validation problems (blank-field logic is tolerated).
-
-    Raises BatchTooLarge if the roster has more than `max_rows` data rows, and
-    BatchUnreadable if the file can't be decoded. Both are the caller's 400.
-    """
+    """Parse an uploaded file into {records, errors, count}; raises BatchTooLarge / BatchUnreadable (both the caller's 400) as appropriate."""
     cap = config.BATCH_MAX_ROWS if max_rows is None else max_rows
     try:
         rows = iter_rows(filename, data)
-        # Skip fully-blank rows without materialising the sheet.
         rows = (r for r in rows if any((c or "").strip() for c in r))
         try:
             header_row = next(rows)
@@ -166,9 +128,7 @@ def parse_upload(filename: str, data: bytes, max_rows: int | None = None) -> dic
     for i, raw in enumerate(rows, start=2):
         seen += 1
         if seen > cap:
-            # Reject the upload outright. Truncating here would hand back a
-            # partial result the analyst has no way to distinguish from a
-            # complete one — subjects would go unscreened silently.
+            # Reject outright: truncating would hand back a partial result indistinguishable from a complete one — subjects would go unscreened silently.
             raise BatchTooLarge(cap)
         row = {header[j]: (raw[j] if j < len(raw) else "") for j in range(len(header)) if header[j]}
         etype_raw = (row.get("entity_type") or "").strip().lower()

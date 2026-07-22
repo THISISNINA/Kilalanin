@@ -36,8 +36,7 @@ def _run_bucket(bucket: str, body: ScreenIn, user: dict) -> dict:
     cfg = BUCKETS[bucket]
     subject = body.to_subject()
     terror = bool(cfg.get("terror"))
-    # For the terrorism bucket we scan sanctions records and keep only those on a
-    # terrorism program / Tier-3 list; otherwise scope strictly to the bucket tiers.
+    # Terrorism bucket: scan sanctions records and keep only terrorism-program/Tier-3 ones; otherwise scope strictly to the bucket tiers.
     result = run_screening(
         subject=subject,
         match_mode=body.match_mode,
@@ -63,7 +62,6 @@ def _make_route(bucket: str):
     return route
 
 
-# Register one POST endpoint per bucket.
 for _bucket in BUCKETS:
     router.add_api_route(
         f"/{_bucket}", _make_route(_bucket), methods=["POST"],

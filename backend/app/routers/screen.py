@@ -13,13 +13,25 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import config, db, jobs
+from .. import config, db, jobs, ratelimit
 from ..deps import require_active, require_tenant_access
 from ..matching import Subject
 from ..matching.risk import recommendation_for
 from ..services import run_screening
 
 router = APIRouter(prefix="/v1/screen", tags=["screening"])
+
+
+def _throttle_screen(user: dict) -> None:
+    # Keyed per-account (not per-IP): a valid session must not be able to spam screenings
+    # to exhaust the AI engine's quota or hammer the matching pool, same rationale as the
+    # login throttle in auth.py.
+    try:
+        ratelimit.check("screen:acct", user["email"],
+                        config.SCREEN_RATE_LIMIT_PER_ACCOUNT, config.SCREEN_RATE_LIMIT_WINDOW)
+    except ratelimit.RateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc),
+                            headers={"Retry-After": str(exc.retry_after)}) from exc
 
 
 class DateOfBirth(BaseModel):
@@ -56,8 +68,7 @@ class ScreenIn(BaseModel):
     date_of_birth: DateOfBirth | None = None
     birth_country: str | None = None
     watchlist_sources: list[str] = Field(default_factory=list)
-    # Match Mode toggle from the UI: "exact" (strict) or "fuzzy" (spelling /
-    # transliteration tolerant). Supersedes the legacy numeric threshold.
+    # Match Mode toggle from the UI: "exact" (strict) or "fuzzy" (spelling/transliteration tolerant); supersedes the legacy numeric threshold.
     match_mode: str = Field(default="fuzzy", pattern="^(exact|fuzzy)$")
     match_threshold: float | None = None  # legacy; ignored when match_mode is set
 
@@ -94,13 +105,8 @@ class ScreenIn(BaseModel):
 
 @router.post("")
 def create_screening(body: ScreenIn, user: dict = Depends(require_active)):
-    """Run a screening synchronously. Normalises the threshold, matches, scores,
-    generates AI narratives, persists the case and writes a tamper-evident audit
-    entry.
-
-    Holds the request open for the whole run (including local-LLM narration).
-    Interactive clients should prefer /v1/screen/async.
-    """
+    """Run a screening synchronously, holding the request open for the whole run (including local-LLM narration); interactive clients should prefer /v1/screen/async."""
+    _throttle_screen(user)
     subject = body.to_subject()
     result = run_screening(
         subject=subject,
@@ -133,13 +139,8 @@ def _run_screen_task(report, body: ScreenIn, user: dict) -> dict:
 
 @router.post("/async", status_code=202)
 def create_screening_async(body: ScreenIn, user: dict = Depends(require_active)):
-    """Queue a screening; return 202 + task_id immediately.
-
-    The work (candidate load → match → score → local-AI dossier) runs on the
-    bounded pool, so the event loop is never blocked and a heavy AI run can't
-    hold a worker hostage. Poll GET /api/v1/tasks/{task_id} for live progress —
-    that is what drives the terminal HUD's stage feed.
-    """
+    """Queue a screening on the bounded worker pool; return 202 + task_id immediately. Poll GET /api/v1/tasks/{task_id} for live progress."""
+    _throttle_screen(user)
     body.to_subject()  # validate now so a bad payload 422s here, not inside the task
     try:
         task_id = jobs.submit(
@@ -166,16 +167,27 @@ def get_case(case_id: str, user: dict = Depends(require_active)):
     case["recommendation"] = recommendation_for(case.get("risk_level") or "CLEAR",
                                                 bool(case.get("escalate")))
     case.pop("subject_data", None)  # do not expose the encrypted PII snapshot
+    case.pop("system_id", None)  # internal id — never surfaced to the UI
     return case
 
 
 @router.get("")
 def list_cases(
-    limit: int = Query(50, le=200), offset: int = 0, user: dict = Depends(require_active)
+    limit: int = Query(50, le=200), offset: int = 0, q: str | None = None,
+    user: dict = Depends(require_active),
 ):
-    rows = db.list_screenings(limit=limit, offset=offset, company_id=user["company_id"])
+    # q searches manual CASE ID, REFERENCE and SUBJECT in one pass — always locked to the
+    # caller's own tenant (see db.search_screenings) so a shared query string across two
+    # companies can never surface the other company's rows.
+    if q:
+        rows = db.search_screenings(
+            company_id=user["company_id"], query=q, limit=limit, offset=offset
+        )
+    else:
+        rows = db.list_screenings(limit=limit, offset=offset, company_id=user["company_id"])
     for r in rows:
         r.pop("subject_data", None)
+        r.pop("system_id", None)  # internal id — never surfaced to the UI
     return {"items": rows, "count": len(rows)}
 
 
@@ -190,8 +202,7 @@ def change_status(case_id: str, body: StatusIn, user: dict = Depends(require_act
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
     require_tenant_access(user, case.get("company_id"))
-    # §4: a closed status is rejected — never silently corrected — while any
-    # hit remains unadjudicated. Closure happens through dispositions.
+    # §4: a closed status is rejected — never silently corrected — while any hit remains unadjudicated.
     if body.status in db.CLOSED_STATUSES and (case.get("hit_count") or 0) > 0:
         resolution = db.screening_resolution(case_id)
         if resolution["open_matches"] > 0:

@@ -1,11 +1,3 @@
-/**
- * dashboard.js — Kilalanin Compliance Management Dashboard.
- *
- * Pulls KPIs from GET /v1/analytics with a Day/Month/Year/All-time filter and
- * renders KPI cards, a risk distribution, and system-health (last successful
- * daily sync + local entity-cache size + per-source status). All numbers come
- * from the backend; the frontend stores nothing.
- */
 (function () {
   "use strict";
   const API = window.KilalaninAPI;
@@ -55,7 +47,6 @@
     $("#kpiEsc").textContent = fmt(m.escalated);
     $("#kpiEscSub").textContent = `${fmt(m.true_matches)} confirmed true matches · routed to Compliance Officer`;
 
-    // Risk distribution bars
     const order = ["HIGH", "MEDIUM", "LOW", "CLEAR"];
     const dist = m.risk_distribution || {};
     const max = Math.max(1, ...order.map((k) => dist[k] || 0));
@@ -69,7 +60,6 @@
         })
         .join("") || '<p class="muted">No screenings in this window.</p>';
 
-    // System health
     $("#hSync").textContent = ago(sh.last_successful_sync);
     $("#hCache").textContent = fmt(sh.entity_cache_size) + " entities";
     const pill = $("#hPill");
@@ -88,7 +78,6 @@
     $("#sourceRows").innerHTML = rows || '<tr><td colspan="4" class="muted">No ingestion runs yet — run the daily worker or bootstrap.</td></tr>';
   }
 
-  // Period filter
   document.querySelectorAll("#periodFilter button").forEach((b) => {
     b.onclick = () => {
       document.querySelectorAll("#periodFilter button").forEach((x) => x.classList.remove("active"));

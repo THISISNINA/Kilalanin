@@ -1,12 +1,3 @@
-/**
- * screening_individual.js
- * Handles UI behaviour for the Kilalanin Screening – Individual page.
- * Database integration is stubbed via the `db` object at the bottom.
- */
-
-/* ─────────────────────────────────────────────
-   COUNTRY LIST (ISO 3166-1 alpha-2 subset)
-───────────────────────────────────────────── */
 const COUNTRIES = [
   { code: "AE", name: "United Arab Emirates" },
   { code: "AF", name: "Afghanistan" },
@@ -75,9 +66,6 @@ const COUNTRIES = [
   { code: "YE", name: "Yemen" },
 ];
 
-/* ─────────────────────────────────────────────
-   POPULATE COUNTRY SELECTS
-───────────────────────────────────────────── */
 function populateCountrySelects() {
   const selects = document.querySelectorAll(
     "#nationality, #countryResidence, #birthCountry",
@@ -92,9 +80,6 @@ function populateCountrySelects() {
   });
 }
 
-/* ─────────────────────────────────────────────
-   SIDEBAR TOGGLE (mobile)
-───────────────────────────────────────────── */
 function initSidebar() {
   const sidebar = document.getElementById("sidebar");
   const overlay = document.getElementById("sidebarOverlay");
@@ -119,9 +104,6 @@ function initSidebar() {
   }
 }
 
-/* ─────────────────────────────────────────────
-   TABS
-───────────────────────────────────────────── */
 function initTabs() {
   const tabs = document.querySelectorAll(".tab");
   tabs.forEach((tab) => {
@@ -132,9 +114,6 @@ function initTabs() {
   });
 }
 
-/* ─────────────────────────────────────────────
-   WATCHLIST TAG TOGGLE
-───────────────────────────────────────────── */
 function initWatchlistTags() {
   const container = document.getElementById("watchlistTags");
   if (!container) return;
@@ -145,9 +124,6 @@ function initWatchlistTags() {
   });
 }
 
-/* ─────────────────────────────────────────────
-   SLIDER THRESHOLD CONTROL
-───────────────────────────────────────────── */
 function initSlider() {
   const slider = document.getElementById("matchThreshold");
   const valueLabel = document.getElementById("thresholdValue");
@@ -161,19 +137,15 @@ function initSlider() {
   }
 
   slider.addEventListener("input", updateSliderTrack);
-  updateSliderTrack(); // Initialization call
+  updateSliderTrack();
 }
 
-/* ─────────────────────────────────────────────
-   FORM ACTION CONTROLS & VALIDATION
-───────────────────────────────────────────── */
 function initFormControls() {
   const form = document.getElementById("screeningForm");
   const clearBtn = document.getElementById("clearFormBtn");
 
   if (!form) return;
 
-  // Real-time inline error clear helper
   const inputs = [
     document.getElementById("firstName"),
     document.getElementById("lastName"),
@@ -189,7 +161,6 @@ function initFormControls() {
     });
   });
 
-  // Handle Submit Form Actions
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     let isFormValid = true;
@@ -197,14 +168,12 @@ function initFormControls() {
     const firstName = document.getElementById("firstName");
     const lastName = document.getElementById("lastName");
 
-    // First Name Check
     if (!firstName.value.trim()) {
       firstName.classList.add("error");
       document.getElementById("firstNameErr").classList.add("visible");
       isFormValid = false;
     }
 
-    // Last Name Check
     if (!lastName.value.trim()) {
       lastName.classList.add("error");
       document.getElementById("lastNameErr").classList.add("visible");
@@ -213,12 +182,10 @@ function initFormControls() {
 
     if (!isFormValid) return;
 
-    // Compile Active Selected Source Badges
     const activeSources = Array.from(
       document.querySelectorAll(".tag--active"),
     ).map((tag) => tag.getAttribute("data-source"));
 
-    // Package payload data structural object mapping properties
     const submissionData = {
       inquiryRef: document.getElementById("inquiryRef").value,
       batchId: document.getElementById("batchId").value,
@@ -243,17 +210,14 @@ function initFormControls() {
 
     console.log("[Screening] Payload:", submissionData);
 
-    // ── SEND TO BACKEND API ────────────────────
     const submitBtn = form.querySelector('button[type="submit"]');
     runScreening(submissionData, submitBtn);
   });
 
-  // Handle Clear Button Form Cleanup Actions Reset state variables
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
       form.reset();
 
-      // Clean visible dynamic error fields
       inputs.forEach((input) => {
         if (!input) return;
         input.classList.remove("error");
@@ -261,11 +225,9 @@ function initFormControls() {
         if (errSpan) errSpan.classList.remove("visible");
       });
 
-      // 🌟 FIXED: Remove active status class from watchlist selector badges
       const activeTags = document.querySelectorAll(".tag--active");
       activeTags.forEach((tag) => tag.classList.remove("tag--active"));
 
-      // Default re-initialization mapping values setup resets track
       const slider = document.getElementById("matchThreshold");
       if (slider) {
         slider.value = 80;
@@ -276,9 +238,6 @@ function initFormControls() {
   }
 }
 
-/* ─────────────────────────────────────────────
-   INITIALIZE DOM CONTENT LOAD EVENT HANDLERS
-───────────────────────────────────────────── */
 document.addEventListener("DOMContentLoaded", () => {
   populateCountrySelects();
   initSidebar();
@@ -288,12 +247,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initFormControls();
 });
 
-/* ─────────────────────────────────────────────
-   BACKEND INTEGRATION
-   All screening data & logic live on the API. This page maps the form payload
-   to the API contract, POSTs it, and renders loading / error / success states.
-───────────────────────────────────────────── */
-
 const RISK_COLORS = {
   HIGH: "#c2410c",
   MEDIUM: "#a16207",
@@ -301,7 +254,6 @@ const RISK_COLORS = {
   CLEAR: "#15803d",
 };
 
-/** Map the UI form payload to the API's POST /v1/screen contract. */
 function toApiPayload(form) {
   return {
     inquiry_ref: form.inquiryRef || null,
@@ -321,20 +273,18 @@ function toApiPayload(form) {
       year: form.dateOfBirth.year || null,
     },
     birth_country: form.birthCountry || null,
-    // Analyst tags are recorded, but every enabled module is screened (compliant
-    // default). Sending [] lets the backend screen all modules.
+    // Sending [] (not the analyst's selected tags) tells the backend to screen every enabled module — the compliant default.
     watchlist_sources: [],
     // Slider is 0-100%; API expects a 0.60-0.95 float and clamps out-of-range.
     match_threshold: Number(form.matchThreshold) / 100,
   };
 }
 
-/** Ensure a results panel exists in the DOM and return it. */
 function ensureResultsPanel() {
   let panel = document.getElementById("screeningResults");
   if (panel) return panel;
 
-  // One-time styles for the results panel (self-contained; no CSS file edits).
+  // Injected once here rather than added to the CSS file, keeping this page self-contained.
   const style = document.createElement("style");
   style.textContent = `
     #screeningResults{max-width:100%;margin:20px auto 60px;padding:0 4px}
@@ -375,7 +325,6 @@ function escapeHtml(s) {
   return d.innerHTML;
 }
 
-/** Render the API screening result into the results panel. */
 function renderResults(result) {
   const panel = ensureResultsPanel();
   const color = RISK_COLORS[result.risk_level] || "#334155";
@@ -384,9 +333,9 @@ function renderResults(result) {
     .map((m) => {
       const missing =
         m.missing_identifiers && m.missing_identifiers.length
-          ? `<div class="kres-missing">Missing identifiers: ${m.missing_identifiers
-              .join(", ")
-              .replace(/_/g, " ")} — homonym risk, request before adjudicating.</div>`
+          ? `<div class="kres-missing">Missing identifiers: ${escapeHtml(
+              m.missing_identifiers.join(", ").replace(/_/g, " ")
+            )} — homonym risk, request before adjudicating.</div>`
           : "";
       return `
         <div class="kres-hit">
@@ -462,7 +411,6 @@ function renderError(err) {
   panel.innerHTML = `<div class="kres-card kres-error"><strong>Screening failed.</strong> ${escapeHtml(msg)}</div>`;
 }
 
-/** Orchestrate a screening request with loading / error / success states. */
 async function runScreening(formData, submitBtn) {
   if (typeof KilalaninAPI === "undefined") {
     alert("API client not loaded. Include shared/api-client.js before this script.");

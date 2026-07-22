@@ -1,15 +1,4 @@
-"""
-Local AI engine — Ollama (100% free, on-device).
-
-Ollama serves an OpenAI-compatible API at http://localhost:11434/v1, so we talk
-to it with the official OpenAI SDK using a throwaway ("mock") API key and the
-`llama3.1` model. Nothing leaves the machine and there is no per-token cost.
-
-This module is deliberately dependency-light and fail-soft: if the SDK is
-missing, Ollama isn't running, or a generation exceeds `OLLAMA_TIMEOUT`, the
-caller gets a clean exception and drops to the deterministic Local Rules Engine
-narrative — the compliance pipeline never blocks on the model.
-"""
+"""Local AI engine: Ollama's OpenAI-compatible API at localhost:11434/v1 (throwaway mock key); fail-soft so the caller drops to the deterministic fallback narrative on any error."""
 
 from __future__ import annotations
 
@@ -21,18 +10,7 @@ from .. import config
 
 log = logging.getLogger("kilalanin.ai.local")
 
-# Hard cap on CONCURRENT generations against the local model.
-#
-# Ollama runs one model on one machine's GPU/CPU. Handing it more parallel
-# generations than it can hold makes every one of them slower — a batch of 200
-# rows doesn't just take longer, it pushes concurrent interactive screens past
-# OLLAMA_TIMEOUT so they silently degrade to fallback narratives. This semaphore
-# is the chokepoint that keeps local AI load bounded regardless of how many
-# workers or routers call in.
-#
-# Waiters that can't get a slot within AI_QUEUE_TIMEOUT raise, which callers
-# already treat as "use the deterministic Local Rules Engine" — a correct,
-# instant narrative beats an unbounded wait.
+# Bounds concurrent generations against Ollama's single model/GPU; overloading it slows every in-flight call past OLLAMA_TIMEOUT, so waiters past AI_QUEUE_TIMEOUT raise and fall back instead of degrading silently.
 _slots = threading.Semaphore(max(1, config.AI_MAX_CONCURRENCY))
 _waiting = 0
 _waiting_lock = threading.Lock()
@@ -74,11 +52,7 @@ def _get_client():
 
 
 def local_available() -> bool:
-    """True if a local Ollama server answers on the configured base URL.
-
-    Cached for a short window; probes with a tight timeout so a cold check never
-    stalls a request. `AI_ENGINE=offline` disables the local engine entirely.
-    """
+    """True if a local Ollama server answers on the configured base URL; cached briefly, probed with a tight timeout."""
     global _avail_cache
     if config.AI_ENGINE == "offline":
         return False
@@ -101,17 +75,7 @@ def local_available() -> bool:
 
 def chat(system: str, user: str, *, max_tokens: int = 700, json_mode: bool = False,
          on_token=None) -> str:
-    """Single-turn completion against local llama3.1. Raises on any failure.
-
-    Serialised behind `_slots` so concurrent generations never exceed
-    AI_MAX_CONCURRENCY. Every local-AI path in the app funnels through here, so
-    this one gate bounds total model load.
-
-    When `on_token` is given, the generation is streamed: the callback receives
-    the accumulated text after each token so the caller can relay live progress
-    to the UI instead of holding it until the payload is complete. The return
-    value is the same full text either way.
-    """
+    """Single-turn completion against local llama3.1, serialised behind `_slots`; raises on any failure. Streams via `on_token` if given."""
     global _waiting
     client = _get_client()
     if client is None:
@@ -161,8 +125,7 @@ def _generate(client, system: str, user: str, *, max_tokens: int, json_mode: boo
         if not delta:
             continue
         parts.append(delta)
-        # A broken UI hook must never abort a generation mid-stream — the
-        # narrative is still the product; the live feed is a bonus.
+        # A broken UI hook must never abort a generation mid-stream.
         try:
             on_token("".join(parts))
         except Exception:  # noqa: BLE001

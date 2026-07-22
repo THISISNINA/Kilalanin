@@ -1,17 +1,4 @@
-"""
-Encryption-at-rest helper (AES-256-GCM) for sensitive PII fields.
-
-Regulatory requirement: back-end data encrypted at rest (AES-256) and in
-transit (TLS 1.3). Transit is handled by the reverse proxy / ASGI server
-(see README); this module handles selective field-level encryption at rest for
-identifiers such as passport number, national ID and date of birth before they
-touch the database.
-
-Uses the `cryptography` package (AES-256-GCM, authenticated encryption) when it
-is installed. If it is not available, it falls back to a clearly-marked, LOUD
-plaintext passthrough so the app still boots in a dev sandbox — never rely on
-the fallback in production.
-"""
+# Field-level encryption at rest (AES-256-GCM) for PII; falls back to a loud plaintext passthrough if `cryptography` is absent.
 
 from __future__ import annotations
 
@@ -30,10 +17,7 @@ _PREFIX = "enc:v1:"
 
 
 def _load_key() -> bytes:
-    """Load a 32-byte (AES-256) key from KILALA_DATA_KEY (base64) or derive a
-    dev key. In production the key must come from a KMS / secrets manager and be
-    rotated; a random per-process key would make data unreadable after restart,
-    so a dev fallback key is used only when none is configured."""
+    # a random per-process key would make data unreadable after restart, so the dev fallback is a fixed key, not a random one
     raw = os.environ.get("KILALA_DATA_KEY")
     if raw:
         key = base64.b64decode(raw)
@@ -45,8 +29,6 @@ def _load_key() -> bytes:
         "Set a base64 32-byte key from your KMS before handling real data.",
         stacklevel=2,
     )
-    # Force exactly 32 bytes (AES-256): truncate/zero-pad so the literal length
-    # can never drift into an invalid AES key size.
     return b"kilalanin-dev-insecure-key-32byte"[:32].ljust(32, b"0")
 
 

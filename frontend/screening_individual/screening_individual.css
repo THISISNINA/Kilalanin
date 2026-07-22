@@ -1,4 +1,3 @@
-/* ── RESET & TOKENS ── */
 *,
 *::before,
 *::after {
@@ -8,7 +7,6 @@
 }
 
 :root {
-  /* Palette */
   --bg-page: #e8eaf0;
   --bg-sidebar: #0f1117;
   --bg-card: #ffffff;
@@ -50,7 +48,6 @@ body {
   background: var(--bg-page);
 }
 
-/* ── LAYOUT CONTAINER ── */
 body {
   display: flex;
   min-height: 100vh;
@@ -63,7 +60,6 @@ body {
   min-width: 0;
 }
 
-/* ── SIDEBAR ── */
 .sidebar {
   width: var(--sidebar-w);
   height: 100vh;
@@ -225,7 +221,6 @@ body {
   text-overflow: ellipsis;
 }
 
-/* ── SIDEBAR OVERLAY ── */
 .sidebar-overlay {
   display: none;
   position: fixed;
@@ -238,7 +233,6 @@ body {
   display: block;
 }
 
-/* ── MAIN AREA ── */
 .main {
   margin-left: var(--sidebar-w);
   flex: 1;
@@ -248,7 +242,6 @@ body {
   min-width: 0;
 }
 
-/* ── TOPBAR ── */
 .topbar {
   height: var(--topbar-h);
   background: var(--bg-card);
@@ -298,7 +291,6 @@ body {
   gap: 10px;
 }
 
-/* ── INTERACTIVE BUTTONS ── */
 .btn-icon {
   width: 36px;
   height: 36px;
@@ -378,7 +370,6 @@ body {
   color: var(--text-primary);
 }
 
-/* ── WORKING SURFACE ── */
 .content {
   flex: 1;
   padding: 24px;
@@ -406,7 +397,6 @@ body {
   color: var(--text-secondary);
 }
 
-/* ── TABS SYSTEM ── */
 .tabs {
   display: flex;
   border-bottom: 1px solid var(--border);
@@ -433,7 +423,6 @@ body {
   border-bottom-color: var(--color-primary);
 }
 
-/* ── DATA ENTRIES SECTION ── */
 .form-section {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -471,7 +460,6 @@ body {
   border: 1px solid #dbeafe;
 }
 
-/* ── COLUMN ROW LAYOUT METRICS ── */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
@@ -567,7 +555,6 @@ body {
   display: block;
 }
 
-/* ── CONFIG OPTIONS LAYER ── */
 .config-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -610,7 +597,6 @@ body {
   border-color: var(--color-primary);
 }
 
-/* ── RANGE SLIDER METRICS ── */
 .threshold-header {
   display: flex;
   justify-content: space-between;
@@ -663,7 +649,6 @@ body {
   margin-top: 24px;
 }
 
-/* ── RESPONSIVE ADAPTATIONS (MOBILE/TABLET) ── */
 @media (max-width: 992px) {
   .sidebar {
     transform: translateX(-100%);

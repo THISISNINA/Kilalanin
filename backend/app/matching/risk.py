@@ -1,18 +1,4 @@
-"""
-Composite risk-scoring engine.
-
-Turns a set of candidate matches into a single risk level
-(HIGH / MEDIUM / LOW / CLEAR) plus a numeric 0..100 score.
-
-The legacy CRITICAL tier is deprecated (CLAUDE.md §3): the platform recognises
-exactly three risk tiers — LOW, MEDIUM and HIGH. `normalize_level()` maps any
-legacy CRITICAL value (old stored cases, old tenant settings) to HIGH.
-
-The engine is a *framework tool*: it never auto-clears or auto-blocks. It
-produces a recommendation and an escalation flag for a human analyst. Risk
-appetite (category weights and level cut-offs) is configurable per customer via
-the settings API, satisfying the "inject your own risk appetite" requirement.
-"""
+# Composite risk-scoring engine: matches -> risk level (HIGH/MEDIUM/LOW/CLEAR) + 0..100 score. CRITICAL is deprecated (CLAUDE.md §3) — normalize_level() maps any stored CRITICAL to HIGH. Never auto-clears/blocks; only a recommendation + escalation flag.
 
 from __future__ import annotations
 
@@ -54,27 +40,17 @@ def normalize_thresholds(thresholds: dict[str, int] | None) -> dict[str, int] | 
         return thresholds
     return {k: v for k, v in thresholds.items() if k.upper() != "CRITICAL"}
 
-# Identifiers that strengthen or weaken confidence in a match.
 STRONG_IDENTIFIERS = ("date_of_birth", "passport_no", "national_id")
 WEAK_IDENTIFIERS = ("nationality", "country_residence", "birth_country")
 
-# ---------------------------------------------------------------------------
-# Override matrix.
-#
-# A near-perfect name hit against a designated high-priority list (a global
-# sanctions regime or terrorism list) must NEVER be diluted below its floor by
-# the missing-identifier deduction. A universally designated state actor with a
-# 100% name match is not a homonym problem — it is a prohibited-party problem;
-# the analyst still adjudicates, but the tier reflects the true exposure.
-# ---------------------------------------------------------------------------
+# Override matrix: a near-perfect hit on a high-priority list must never be diluted below its floor by missing identifiers — a designated state actor is a prohibited-party problem, not a homonym problem.
 OVERRIDE_MIN_SCORE = 0.95          # name-match score that arms the override
 HIGH_PRIORITY_TIERS = (1, 3)       # Global Sanctions, Terrorism Lists
 HIGH_PRIORITY_LIST_CODES = {
     "OFAC-SDN", "OFAC-CONS", "OFAC-SSI", "UNSC", "UK-OFSI", "EU-FSF",
     "UN-ALQAIDA-ISIL", "UK-TAFL", "EU-TERROR",
 }
-# Category of the triggering match → forced risk floor. HIGH is the top tier:
-# a designated party / state actor floors at HIGH (never Medium — CLAUDE.md §3).
+# HIGH is the top tier: a designated party/state actor floors at HIGH, never Medium (CLAUDE.md §3).
 OVERRIDE_FLOOR = {
     "SANCTIONS": "HIGH",
     "PEP": "HIGH",
@@ -89,8 +65,7 @@ def _is_high_priority_list(match: MatchResult) -> bool:
         return True
     if (match.source_list_code or "").upper() in HIGH_PRIORITY_LIST_CODES:
         return True
-    # Legacy rows ingested before the taxonomy backfill carry no tier/code —
-    # classify their source string on the fly.
+    # legacy rows ingested before the taxonomy backfill carry no tier/code — classify their source string on the fly
     if match.source_list_tier is None and not match.source_list_code:
         from ..taxonomy import classify_source
         tier, code = classify_source(match.source, match.category, match.program)
@@ -139,11 +114,7 @@ class RiskAssessment:
 
 
 def _confidence_factor(match: MatchResult) -> float:
-    """Scale a match by how well its identifiers are corroborated.
-
-    Missing strong identifiers (DOB, passport) reduce confidence and force the
-    homonym / escalation path rather than a clean high-confidence hit.
-    """
+    # missing strong identifiers (DOB, passport) reduce confidence and push toward the homonym/escalation path
     factor = 1.0
     for ident in STRONG_IDENTIFIERS:
         if ident in match.missing_identifiers:
@@ -191,8 +162,6 @@ def assess(
             level = name
             break
 
-    # Override matrix: a >=95% hit on a high-priority list forces its floor
-    # regardless of missing secondary identifiers.
     override = _override_floor(matches)
     if override and RISK_ORDER.index(override[0]) > RISK_ORDER.index(level):
         forced, trigger = override
@@ -226,7 +195,6 @@ def assess(
 
     recommendation = _recommendation(level, escalate)
 
-    # Order matches strongest-first for the analyst.
     matches.sort(key=lambda m: (weights.get(m.category, 0.5) * m.score), reverse=True)
     return RiskAssessment(
         level=level,
@@ -239,9 +207,7 @@ def assess(
 
 
 def recommendation_for(level: str, escalate: bool = False) -> str:
-    """Public helper: the standard analyst recommendation for a risk level.
-    Used by the case API so a stored case shows the same guidance the live
-    screening response carried."""
+    # used by the case API so a stored case shows the same guidance the live screening response carried
     return _recommendation(level, escalate)
 
 

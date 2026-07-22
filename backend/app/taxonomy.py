@@ -1,19 +1,7 @@
-"""
-Global public-source taxonomy for AML / sanctions screening.
-
-Every watchlist entity is tagged with:
-  * source_list_tier  (1..10) — the logical tier in the 10-tier inventory
-  * source_list_code  (e.g. "OFAC-SDN", "UNSC", "BIS-EL", "VARA-VASP")
-
-so a match can state exactly which tier and which database it triggered on.
-`classify_source()` maps a messy source string (as ingested from a feed) to a
-(tier, code). The commercial API routes in routers/screen_tiers.py screen against
-specific tier/category buckets defined in BUCKETS.
-"""
+# Global 10-tier public-source taxonomy; classify_source() maps a messy feed string to (source_list_tier, source_list_code).
 
 from __future__ import annotations
 
-# --- The 10 tiers -----------------------------------------------------------
 TIERS: dict[int, str] = {
     1: "Global Sanctions",
     2: "Export Controls & Restricted Parties",
@@ -27,9 +15,7 @@ TIERS: dict[int, str] = {
     10: "Crypto / VASP Sources",
 }
 
-# --- Source-string → (tier, code) classifier --------------------------------
-# Ordered: the FIRST matching substring (case-insensitive) wins, so put the
-# most specific patterns first. Codes follow the convention <AUTHORITY>-<LIST>.
+# ordered: the first matching substring wins, so more specific patterns come first
 _PATTERNS: list[tuple[str, int, str]] = [
     # Tier 1 — global sanctions
     ("specially designated nationals", 1, "OFAC-SDN"),
@@ -138,11 +124,9 @@ _PATTERNS: list[tuple[str, int, str]] = [
     ("wikipedia", 8, "PEP-GOV"),
 ]
 
-# Terrorism-program keywords: a Tier-1 sanctions record whose program is a
-# terrorism regime is ALSO exposed via the Tier-3 /terrorists route.
+# a Tier-1 sanctions record whose program is a terrorism regime is also exposed via the Tier-3 /terrorists route
 _TERROR_KEYWORDS = ("terror", "al-qaida", "al qaida", "isil", "isis", "daesh", "counter-terror")
 
-# Category → default (tier, code) when no source pattern matches.
 _CATEGORY_DEFAULT: dict[str, tuple[int, str]] = {
     "SANCTIONS": (1, "SANCTIONS-OTHER"),
     "CRIMINAL": (4, "LAW-ENFORCEMENT-OTHER"),
@@ -167,9 +151,7 @@ def is_terrorism(source: str | None, program: str | None) -> bool:
     return any(k in text for k in _TERROR_KEYWORDS)
 
 
-# --- Commercial API route buckets -------------------------------------------
-# Each route screens against a set of tiers (and/or categories). `terror` is a
-# special bucket resolved by program keywords in addition to Tier 3.
+# each route screens a set of tiers; `terror` also resolves by program keywords in addition to Tier 3
 BUCKETS: dict[str, dict] = {
     "sanctions":          {"tiers": [1, 2], "label": "Sanctions & Export Controls"},
     "terrorists":         {"tiers": [3], "terror": True, "label": "Terrorism Lists"},

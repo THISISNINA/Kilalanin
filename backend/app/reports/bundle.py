@@ -1,17 +1,4 @@
-"""
-Bundle report generation — the four PDFs that make up a full screening dossier.
-
-  1. Summarization   – synthesises all three checks with a threat-level diagnostic
-                       and an analyst sign-off panel.
-  2. Kilalanin Screening – core watchlist matches + manually-adjudicated FPs.
-  3. Google Search   – open-source results, flagged "Adverse Media" highlighted.
-  4. AI Search       – the local llama3.1 intelligence brief.
-
-All four share one high-end house style: a warm **cream** page, **ink** text,
-**slate-gray** rule work, table-formatted metadata, a placeholder "Kilalanin"
-logo, and formal signature lines. Rendered with reportlab; the router falls back
-to the single-file HTML report only if reportlab is entirely absent.
-"""
+"""Bundle report generation: the four PDFs (Summarization, Kilalanin Screening, Google Search, AI Search) that make up a full screening dossier, rendered with reportlab in the shared institutional finance house style (CLAUDE.md §6)."""
 
 from __future__ import annotations
 
@@ -26,23 +13,45 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-# ── House palette: cream / ink / slate ───────────────────────────────────────
-CREAM = colors.HexColor("#faf6ec")   # page background
-CARD = colors.HexColor("#fffdf8")    # inner surfaces
-INK = colors.HexColor("#1f2430")     # primary text / header fills
-SLATE = colors.HexColor("#4a5568")   # secondary text
-MUTE = colors.HexColor("#8a8f9c")    # captions
-LINE = colors.HexColor("#d8cfba")    # warm rule work
-ACCENT = colors.HexColor("#7c3f2e")  # oxblood accent (logo, links)
-SOFT = colors.HexColor("#f3ecda")    # zebra rows
+from .brand import BRAND_BLUE, brand_logo
+
+# Institutional finance palette: white page, ultra-light-grey panels, deep navy text,
+# a single corporate blue accent — no cream/ink/slate, no gradients or neon accents.
+WHITE = colors.HexColor("#FFFFFF")
+CARD = colors.HexColor("#FFFFFF")
+INK = colors.HexColor("#0A1128")
+MUTED = colors.HexColor("#5b6270")
+MUTE = colors.HexColor("#8890a0")
+LINE = colors.HexColor("#e2e6ee")
+ACCENT = colors.HexColor(BRAND_BLUE)
+SOFT = colors.HexColor("#F8F9FA")
 
 _LEVEL_COLOR = {
-    "HIGH": colors.HexColor("#a3451c"),
-    "MEDIUM": colors.HexColor("#8a6d1b"), "LOW": colors.HexColor("#2f5d8a"),
-    "CLEAR": colors.HexColor("#2f6b43"),
+    "HIGH": colors.HexColor("#C82333"),
+    "MEDIUM": colors.HexColor("#E0A800"), "LOW": colors.HexColor(BRAND_BLUE),
+    "CLEAR": colors.HexColor("#218838"),
 }
-_RISK_COLOR = {"HIGH": colors.HexColor("#8f1d1d"), "MEDIUM": colors.HexColor("#8a6d1b"),
-               "LOW": colors.HexColor("#2f5d8a"), "NONE": MUTE, "CLEAR": colors.HexColor("#2f6b43")}
+_RISK_COLOR = {"HIGH": colors.HexColor("#C82333"), "MEDIUM": colors.HexColor("#E0A800"),
+               "LOW": colors.HexColor(BRAND_BLUE), "NONE": MUTE, "CLEAR": colors.HexColor("#218838")}
+
+_DISPOSITION_LABEL = {
+    "FALSE_POSITIVE": "False Positive", "TRUE_MATCH": "Confirmed True Match",
+    "PARTIAL_MATCH": "Partial Match", "POTENTIAL_MATCH": "Potential Match", "ESCALATED": "Escalated",
+}
+
+
+def _resolution_lookup(case: dict):
+    """Map a match's entity_id to its latest disposition, falling back to the
+    latest case-level (bulk) disposition — display-only; does not affect §4 status."""
+    disps = case.get("dispositions") or []
+    by_entity: dict[str, dict] = {}
+    bulk = None
+    for d in disps:
+        if d.get("match_entity_id"):
+            by_entity[d["match_entity_id"]] = d
+        else:
+            bulk = d
+    return lambda entity_id: by_entity.get(entity_id) or bulk
 
 
 def _styles():
@@ -50,7 +59,7 @@ def _styles():
     s.add(ParagraphStyle("Cap", parent=s["Normal"], fontSize=8, textColor=MUTE))
     s.add(ParagraphStyle("Cell", parent=s["Normal"], fontSize=8.6, leading=11.5, textColor=INK))
     s.add(ParagraphStyle("CellB", parent=s["Cell"], fontName="Helvetica-Bold"))
-    s.add(ParagraphStyle("Body", parent=s["Normal"], fontSize=9.6, leading=14, textColor=SLATE))
+    s.add(ParagraphStyle("Body", parent=s["Normal"], fontSize=9.6, leading=14, textColor=MUTED))
     s.add(ParagraphStyle("Sec", parent=s["Heading3"], fontSize=10.5, textColor=INK,
                          spaceBefore=6, spaceAfter=5, leading=13))
     s.add(ParagraphStyle("Brand", parent=s["Normal"], fontSize=14, textColor=INK, leading=16))
@@ -58,9 +67,9 @@ def _styles():
 
 
 def _page_bg(canvas, doc):
-    """onPage: paint the cream page + a slate footer rule with page numbers."""
+    """onPage: paint the white page + a muted footer rule with page numbers."""
     canvas.saveState()
-    canvas.setFillColor(CREAM)
+    canvas.setFillColor(WHITE)
     canvas.rect(0, 0, doc.pagesize[0], doc.pagesize[1], stroke=0, fill=1)
     canvas.setStrokeColor(LINE)
     canvas.setLineWidth(0.6)
@@ -82,23 +91,17 @@ def _doc(title: str):
 
 
 def _letterhead(styles, case: dict, doc_kind: str, accent):
-    """Placeholder KN logo + brand band, ruled with the report's accent colour."""
-    logo = Table([["KN"]], colWidths=[15 * mm], rowHeights=[15 * mm])
-    logo.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), ACCENT), ("TEXTCOLOR", (0, 0), (-1, -1), CREAM),
-        ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 12),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ROUNDEDCORNERS", [4, 4, 4, 4]),
-    ]))
+    """Real Kilalanin brand mark + brand band, ruled with the report's accent colour."""
+    logo = brand_logo(15 * mm)
     title_cell = [
-        Paragraph("<b>KILALANIN</b> <font size=9 color='#8a8f9c'>COMPLIANCE SUITE</font>", styles["Brand"]),
+        Paragraph("<b>KILALANIN</b> <font size=9 color='#8890a0'>COMPLIANCE SUITE</font>", styles["Brand"]),
         Paragraph(doc_kind, styles["Cap"]),
         Paragraph("<b>CONFIDENTIAL</b> — authorised compliance use only",
-                  ParagraphStyle("conf", parent=styles["Cap"], textColor=colors.HexColor("#8f1d1d"))),
+                  ParagraphStyle("conf", parent=styles["Cap"], textColor=colors.HexColor("#C82333"))),
     ]
     ref = Paragraph(
-        f"<b>{html.escape(str(case.get('client_case_id') or case.get('id') or '—'))}</b><br/>"
-        f"<font size=7 color='#8a8f9c'>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</font>",
+        f"<b>{html.escape(str(case.get('client_case_id') or '—'))}</b><br/>"
+        f"<font size=7 color='#8890a0'>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</font>",
         ParagraphStyle("ref", parent=styles["Normal"], fontSize=11, alignment=2, textColor=INK))
     head = Table([[logo, title_cell, ref]], colWidths=[17 * mm, 106 * mm, 55 * mm])
     head.setStyle(TableStyle([
@@ -119,10 +122,10 @@ def _kv(styles, pairs, col=(34 * mm, 54 * mm)):
 
 
 def _banner(styles, level: str, right_text: str):
-    color = _LEVEL_COLOR.get(level, SLATE)
+    color = _LEVEL_COLOR.get(level, MUTED)
     b = Table([[
-        Paragraph(f"<b>{level}</b>", ParagraphStyle("bl", parent=styles["Normal"], fontSize=15, textColor=CREAM)),
-        Paragraph(right_text, ParagraphStyle("bd", parent=styles["Normal"], fontSize=9.4, textColor=CREAM, leading=13)),
+        Paragraph(f"<b>{level}</b>", ParagraphStyle("bl", parent=styles["Normal"], fontSize=15, textColor=WHITE)),
+        Paragraph(right_text, ParagraphStyle("bd", parent=styles["Normal"], fontSize=9.4, textColor=WHITE, leading=13)),
     ]], colWidths=[34 * mm, 144 * mm])
     b.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), color), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -134,7 +137,7 @@ def _banner(styles, level: str, right_text: str):
 
 def _th(styles, labels, fill=INK):
     return [Paragraph(f"<b>{html.escape(h)}</b>",
-                      ParagraphStyle("th", parent=styles["Cell"], textColor=CREAM)) for h in labels]
+                      ParagraphStyle("th", parent=styles["Cell"], textColor=WHITE)) for h in labels]
 
 
 def _table_style(header_fill=INK):
@@ -184,11 +187,10 @@ def _render(story, buf, doc, title):
     return buf.getvalue()
 
 
-# ── 2. Kilalanin Screening ───────────────────────────────────────────────────
 def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
-    buf, doc = _doc(f"Kilalanin Screening — {case.get('id')}")
+    buf, doc = _doc(f"Kilalanin Screening — {case.get('client_case_id') or case.get('subject_name')}")
     level = case["risk_level"]
-    story = [_letterhead(styles, case, "Watchlist Screening Report", _LEVEL_COLOR.get(level, SLATE)), Spacer(1, 10)]
+    story = [_letterhead(styles, case, "Watchlist Screening Report", _LEVEL_COLOR.get(level, MUTED)), Spacer(1, 10)]
     mode = "Exact" if float(case.get("threshold") or 0.85) >= 0.95 else "Fuzzy"
     story += [_banner(styles, level,
                       f"Composite <b>{case['risk_score']}/100</b> &nbsp;·&nbsp; {case['hit_count']} match(es) "
@@ -196,8 +198,7 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
               Spacer(1, 12)]
 
     case_meta = _kv(styles, [
-        ("Case ID", case.get("client_case_id") or case["id"]),
-        ("System Reference", case["id"]),
+        ("Case ID", case.get("client_case_id") or "—"),
         ("Reference / Report ID", case.get("inquiry_ref") or "—"),
         ("Owner / Analyst", case["owner"]),
     ])
@@ -215,18 +216,18 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
 
     story.append(Paragraph("WATCHLIST MATCH FINDINGS", styles["Sec"]))
     matches = _matches(case)
+    resolution_for = _resolution_lookup(case)
     if not matches:
         story.append(Paragraph("No watchlist candidate returned — subject is <b>Clear</b>.", styles["Body"]))
     else:
-        data = [_th(styles, ("#", "Matched Name", "Tier · List Code", "List / Program", "Match", "Missing Markers"))]
+        data = [_th(styles, ("#", "Matched Name", "List Code", "List / Program", "Match", "Missing Markers"))]
         for i, m in enumerate(matches, 1):
-            tier = m.get("source_list_tier")
             code = m.get("source_list_code") or m.get("category", "")
             missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "—"
             data.append([
                 Paragraph(str(i), styles["Cell"]),
                 Paragraph(html.escape(m["matched_name"]), styles["CellB"]),
-                Paragraph(f"T{tier} · {html.escape(str(code))}" if tier else html.escape(str(code)), styles["Cell"]),
+                Paragraph(html.escape(str(code)), styles["Cell"]),
                 Paragraph(html.escape(f"{m['source']}" + (f" · {m['program']}" if m.get("program") else "")), styles["Cell"]),
                 Paragraph(f"<b>{float(m['score'])*100:.1f}%</b>", styles["Cell"]),
                 Paragraph(html.escape(missing), styles["Cell"]),
@@ -238,9 +239,13 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
             if m.get("narrative"):
                 story.append(Paragraph(f"<b>[{i}] {html.escape(m['matched_name'])}:</b> {html.escape(m['narrative'])}",
                                        ParagraphStyle("n", parent=styles["Body"], leftIndent=4, spaceAfter=3)))
+            d = resolution_for(m.get("entity_id"))
+            if d:
+                res_label = _DISPOSITION_LABEL.get(d["disposition"], d["disposition"])
+                story.append(Paragraph(f"<b>[{i}] Resolution:</b> {html.escape(res_label)} — {html.escape(d['justification'])}",
+                                       ParagraphStyle("res", parent=styles["Body"], leftIndent=4, spaceAfter=3, textColor=INK)))
     story.append(Spacer(1, 10))
 
-    # Adjudicated false positives from the audit slice.
     fp = [r for r in audit_rows if "FALSE_POSITIVE" in (r.get("action") or "") or "DISPOSITION" in (r.get("action") or "")]
     story.append(Paragraph("MANUAL ADJUDICATIONS", styles["Sec"]))
     if fp:
@@ -257,21 +262,20 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
     return _render(story, buf, doc, "kilalanin")
 
 
-# ── 3. Google Search ─────────────────────────────────────────────────────────
 def build_google(case: dict, google: dict, styles) -> bytes:
-    buf, doc = _doc(f"Google Search — {case.get('id')}")
+    buf, doc = _doc(f"Google Search — {case.get('client_case_id') or case.get('subject_name')}")
     results = (google or {}).get("results", [])
-    flagged = [r for r in results if r.get("flagged")]
+    confirmed = [r for r in results if r.get("disposition") == "TRUE_MATCH"]
     story = [_letterhead(styles, case, "Open-Source Web Search Report", ACCENT), Spacer(1, 10)]
-    story += [_banner(styles, "LOW" if not flagged else "MEDIUM",
+    story += [_banner(styles, "LOW" if not confirmed else "MEDIUM",
                       f"Subject <b>{html.escape(case['subject_name'])}</b> &nbsp;·&nbsp; "
                       f"{len(results)} result(s) &nbsp;·&nbsp; "
-                      f"<b>{len(flagged)}</b> flagged as adverse media"),
+                      f"<b>{len(confirmed)}</b> confirmed as adverse media"),
               Spacer(1, 12)]
 
-    if flagged:
-        story.append(Paragraph("FLAGGED ADVERSE MEDIA", styles["Sec"]))
-        for r in flagged:
+    if confirmed:
+        story.append(Paragraph("CONFIRMED ADVERSE MEDIA", styles["Sec"]))
+        for r in confirmed:
             story.append(_result_card(styles, r, adverse=True))
         story.append(Spacer(1, 8))
 
@@ -279,7 +283,7 @@ def build_google(case: dict, google: dict, styles) -> bytes:
     if not results:
         story.append(Paragraph("No open-source results were returned for this subject.", styles["Body"]))
     for r in results:
-        story.append(_result_card(styles, r, adverse=bool(r.get("flagged"))))
+        story.append(_result_card(styles, r, adverse=r.get("disposition") == "TRUE_MATCH"))
     story += [Spacer(1, 12), *_signoff(styles), Spacer(1, 10), Paragraph(_FOOT, styles["Cap"])]
     return _render(story, buf, doc, "google")
 
@@ -289,27 +293,30 @@ def _result_card(styles, r: dict, adverse: bool) -> Table:
     url = html.escape(r.get("url") or "")
     dom = html.escape(r.get("domain") or r.get("source") or "")
     snip = html.escape(r.get("snippet") or "")
-    tag = ("<font color='#8f1d1d'><b>⚑ ADVERSE MEDIA</b></font> &nbsp; " if adverse else "")
+    tag = ("<font color='#C82333'><b>⚑ ADVERSE MEDIA</b></font> &nbsp; " if adverse else "")
     inner = [
-        Paragraph(f"{tag}<a href='{url}' color='#7c3f2e'><b>{title}</b></a>",
+        Paragraph(f"{tag}<a href='{url}' color='{BRAND_BLUE}'><b>{title}</b></a>",
                   ParagraphStyle("gt", parent=styles["Cell"], fontSize=9.6, leading=12.5, textColor=INK)),
-        Paragraph(f"<font color='#2f6b43'>{dom}</font>", styles["Cap"]),
+        Paragraph(f"<font color='#218838'>{dom}</font>", styles["Cap"]),
         Paragraph(snip, styles["Body"]),
     ]
+    if r.get("closed") and r.get("disposition"):
+        res_label = _DISPOSITION_LABEL.get(r["disposition"], r["disposition"])
+        inner.append(Paragraph(f"<b>Resolution:</b> {html.escape(res_label)} — {html.escape(r.get('justification') or '')}",
+                               ParagraphStyle("gres", parent=styles["Cap"], textColor=INK, spaceBefore=3)))
     t = Table([[inner]], colWidths=[178 * mm])
     t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#fbeae4") if adverse else CARD),
-        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#c98f7d") if adverse else LINE),
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#FBE9EA") if adverse else CARD),
+        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#E6A0A6") if adverse else LINE),
         ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9),
         ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("LINEBEFORE", (0, 0), (0, -1), 2.5, ACCENT if adverse else LINE),
+        ("LINEBEFORE", (0, 0), (0, -1), 2.5, colors.HexColor("#C82333") if adverse else LINE),
     ]))
     return t
 
 
-# ── 4. AI Search ─────────────────────────────────────────────────────────────
 def build_ai(case: dict, dossier: dict, styles) -> bytes:
-    buf, doc = _doc(f"AI Search — {case.get('id')}")
+    buf, doc = _doc(f"AI Search — {case.get('client_case_id') or case.get('subject_name')}")
     dossier = dossier or {}
     engine = dossier.get("engine", "offline-fallback")
     story = [_letterhead(styles, case, "AI Intelligence Brief (local llama3.1)", ACCENT), Spacer(1, 10)]
@@ -330,7 +337,7 @@ def build_ai(case: dict, dossier: dict, styles) -> bytes:
             data.append([
                 Paragraph(html.escape(str(f.get("label", "—"))), styles["CellB"]),
                 Paragraph(f"<b>{lvl}</b>", ParagraphStyle("lv", parent=styles["Cell"],
-                          textColor=_RISK_COLOR.get(lvl, SLATE))),
+                          textColor=_RISK_COLOR.get(lvl, MUTED))),
                 Paragraph(html.escape(str(f.get("note", ""))), styles["Cell"]),
             ])
         t = Table(data, colWidths=[46 * mm, 20 * mm, 112 * mm], repeatRows=1)
@@ -360,13 +367,12 @@ def build_ai(case: dict, dossier: dict, styles) -> bytes:
     return _render(story, buf, doc, "ai")
 
 
-# ── 1. Summarization ─────────────────────────────────────────────────────────
 def build_summary(case: dict, google: dict, dossier: dict, styles) -> bytes:
-    buf, doc = _doc(f"Summarization — {case.get('id')}")
+    buf, doc = _doc(f"Summarization — {case.get('client_case_id') or case.get('subject_name')}")
     level = case["risk_level"]
     results = (google or {}).get("results", [])
-    flagged = [r for r in results if r.get("flagged")]
-    story = [_letterhead(styles, case, "Consolidated Screening Summary", _LEVEL_COLOR.get(level, SLATE)), Spacer(1, 10)]
+    confirmed = [r for r in results if r.get("disposition") == "TRUE_MATCH"]
+    story = [_letterhead(styles, case, "Consolidated Screening Summary", _LEVEL_COLOR.get(level, MUTED)), Spacer(1, 10)]
     story += [_banner(styles, level,
                       f"Threat level <b>{level}</b> &nbsp;·&nbsp; Composite <b>{case['risk_score']}/100</b> "
                       f"&nbsp;·&nbsp; Status <b>{html.escape(case['status'])}</b>"),
@@ -376,13 +382,12 @@ def build_summary(case: dict, google: dict, dossier: dict, styles) -> bytes:
     story.append(_kv(styles, [
         ("Subject Name", case["subject_name"]),
         ("Subject Type", str(case["subject_type"]).title()),
-        ("Case ID", case.get("client_case_id") or case["id"]),
+        ("Case ID", case.get("client_case_id") or "—"),
         ("Reference / Report ID", case.get("inquiry_ref") or "—"),
         ("Owner / Analyst", case["owner"]),
     ], col=(44 * mm, 130 * mm)))
     story.append(Spacer(1, 12))
 
-    # Three-check diagnostic matrix.
     story.append(Paragraph("THREE-CHECK DIAGNOSTIC", styles["Sec"]))
     matches = _matches(case)
     ai_flags = [f for f in (dossier or {}).get("risk_assessment", []) if str(f.get("level")).upper() in ("HIGH", "MEDIUM")]
@@ -390,8 +395,8 @@ def build_summary(case: dict, google: dict, dossier: dict, styles) -> bytes:
         _th(styles, ("Check", "Finding", "Signal")),
         ["Kilalanin Watchlist", f"{len(matches)} candidate match(es)",
          (case["risk_level"] if matches else "CLEAR")],
-        ["Google / Open Source", f"{len(results)} result(s), {len(flagged)} flagged adverse",
-         ("MEDIUM" if flagged else "LOW")],
+        ["Google / Open Source", f"{len(results)} result(s), {len(confirmed)} confirmed adverse",
+         ("MEDIUM" if confirmed else "LOW")],
         ["AI Intelligence", f"{len(ai_flags)} elevated flag(s)",
          (ai_flags[0]["level"].upper() if ai_flags else "LOW")],
     ]
@@ -401,7 +406,7 @@ def build_summary(case: dict, google: dict, dossier: dict, styles) -> bytes:
         rows.append([Paragraph(html.escape(r[0]), styles["CellB"]),
                      Paragraph(html.escape(r[1]), styles["Cell"]),
                      Paragraph(f"<b>{sig}</b>", ParagraphStyle("sg", parent=styles["Cell"],
-                               textColor=_LEVEL_COLOR.get(sig, _RISK_COLOR.get(sig, SLATE))))])
+                               textColor=_LEVEL_COLOR.get(sig, _RISK_COLOR.get(sig, MUTED))))])
     t = Table(rows, colWidths=[46 * mm, 100 * mm, 32 * mm], repeatRows=1)
     t.setStyle(_table_style())
     story += [t, Spacer(1, 12)]

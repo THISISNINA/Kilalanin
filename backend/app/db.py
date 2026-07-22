@@ -1,11 +1,4 @@
-"""
-SQLite data-access layer.
-
-Thin, explicit query helpers over sqlite3 (no ORM) so the audit ledger and the
-schema stay transparent. Uses WAL mode and row factories for dict access.
-Threading note: FastAPI runs sync endpoints in a threadpool, so we open a
-connection per call (check_same_thread=False + short-lived connections).
-"""
+"""SQLite data-access layer: thin query helpers over sqlite3, WAL mode, one connection per call (FastAPI runs sync endpoints in a threadpool)."""
 
 from __future__ import annotations
 
@@ -21,42 +14,19 @@ from . import cache, config, demo, invalidation
 from .audit import GENESIS_HASH, build_entry
 
 _INIT_LOCK = threading.Lock()
-# Reduces contention on audit-ledger appends between threads of THIS process, so
-# they queue on a cheap mutex instead of spinning in SQLite's busy handler.
-#
-# It is NOT what makes the ledger correct — it cannot be, because it is
-# process-local and `uvicorn --workers N` puts the sibling appenders in other
-# processes entirely. Correctness comes from the BEGIN IMMEDIATE transaction in
-# append_audit(); this lock is a performance detail on top of it.
+# Process-local perf optimization only; correctness comes from BEGIN IMMEDIATE in append_audit(), not this lock.
 _LEDGER_LOCK = threading.Lock()
 
-
-# Attempts to convert a database to WAL before giving up. Only ever spent on a
-# BRAND-NEW database (the mode is persistent thereafter), and each retry re-reads
-# the mode, so the budget just has to outlast a sibling worker's conversion —
-# microseconds — not its transaction.
+# Only spent once per brand-new database (WAL is persistent thereafter); the retry budget just needs to outlast a sibling worker's conversion.
 _WAL_CONVERT_ATTEMPTS = 10
 
 
 def _ensure_wal(conn: sqlite3.Connection) -> None:
-    """Put the database into WAL, tolerating other workers doing the same.
+    """Put the database into WAL, tolerating other workers racing to do the same at startup.
 
-    Reading the mode comes first, and that ordering is the whole point. WAL is a
-    persistent property of the FILE, so on every boot after the first this is one
-    lock-free read that finds 'wal' and returns. The conversion runs exactly once
-    in a database's lifetime — but that once is at startup, which is precisely
-    when N uvicorn workers are racing each other through init_db().
-
-    Converting needs a brief EXCLUSIVE lock, and SQLite does NOT invoke the busy
-    handler to get it: on a locked database this pragma fails in 0.00s no matter
-    how large busy_timeout is (measured, not assumed). So the retry has to be
-    ours. Reading journal_mode never blocks, which is what makes the fast path
-    safe to take first.
-
-    Losing the race is a SUCCESS: the sibling that beat us converted the file,
-    which is all we wanted. That is why each retry re-reads the mode instead of
-    just hammering the pragma — we are waiting for the conversion to exist, not
-    for the lock to free.
+    Reading journal_mode never blocks, so it's safe as the fast path; converting needs a brief
+    EXCLUSIVE lock that SQLite won't wait for via busy_timeout, so losing the race just means a
+    sibling already converted the file — re-read and return rather than hammering the pragma.
     """
     delay = 0.02
     for _ in range(_WAL_CONVERT_ATTEMPTS):
@@ -68,10 +38,7 @@ def _ensure_wal(conn: sqlite3.Connection) -> None:
         except sqlite3.OperationalError:
             time.sleep(delay)
             delay = min(delay * 2, 0.25)
-    # Never degrade quietly to rollback-journal mode. Every concurrency property
-    # this module claims — readers not blocking the writer, batch bursts not
-    # stalling the console — is WAL's doing. Silently losing it would surface
-    # much later as inexplicable lock contention under load.
+    # Never degrade silently to rollback-journal mode — WAL is what keeps readers from blocking the writer.
     raise sqlite3.OperationalError(
         f"Could not enable WAL on {config.DB_PATH} after {_WAL_CONVERT_ATTEMPTS} attempts. "
         "Another process is holding the database exclusively, or the file lives on a "
@@ -80,36 +47,20 @@ def _ensure_wal(conn: sqlite3.Connection) -> None:
 
 
 def connect() -> sqlite3.Connection:
-    """Open a configured connection. Short-lived: opened per call, closed by the
-    context managers below, so nothing is shared across threads or processes.
-
-    WAL is what lets readers run while a writer holds the lock, which is the
-    whole reason a batch burst doesn't stall the console.
-
-    NOTE: WAL requires every connection to live on the SAME HOST — the wal-index
-    is shared memory (the -shm file), and it does not work over a network
-    filesystem. That is the constraint that keeps this database single-box: many
-    worker PROCESSES are fine, many machines are not.
-
-    DEMO SESSIONS: a request carrying a demo-session token (public demo mode)
-    is transparently routed to that visitor's private in-memory workspace
-    instead of this file — see demo.py. Every query helper below works
-    unchanged; tenant tables resolve to the session copy, watchlist tables to
-    the attached real database.
+    """Open a short-lived, per-call connection. WAL requires every connection on the SAME HOST
+    (wal-index is shared memory, not network-safe) — many worker PROCESSES are fine, many
+    machines are not. A demo-session token transparently routes to that visitor's private
+    in-memory workspace instead of this file — see demo.py.
     """
     if demo.active():
         return demo.session_connection()
     conn = sqlite3.connect(
         config.DB_PATH,
         check_same_thread=False,
-        # The driver's own busy timeout, in seconds — this IS sqlite3_busy_timeout.
-        timeout=config.SQLITE_BUSY_TIMEOUT_MS / 1000,
+        timeout=config.SQLITE_BUSY_TIMEOUT_MS / 1000,  # this IS sqlite3_busy_timeout
     )
     conn.row_factory = sqlite3.Row
-    # Before anything that can contend. Redundant with `timeout=` above, and
-    # deliberately so: the PRAGMA is the value that survives if this connection
-    # is ever handed to code that didn't set the driver default. Both say the
-    # same number; config owns it.
+    # redundant with timeout= above on purpose: survives if the connection is later handed to code that skips the driver default
     conn.execute(f"PRAGMA busy_timeout={config.SQLITE_BUSY_TIMEOUT_MS};")
     _ensure_wal(conn)
     conn.execute("PRAGMA foreign_keys=ON;")
@@ -118,24 +69,14 @@ def connect() -> sqlite3.Connection:
 
 @contextmanager
 def cursor():
-    """Read, or a write whose statements don't depend on what they just read.
-
-    Transactions here are DEFERRED (the sqlite3 default): the lock is taken at
-    the first write statement, not at BEGIN. For a plain read, or a write built
-    from values the caller already had, that is exactly right and cheapest.
-
-    If the body reads a value and then writes something DERIVED from it, this is
-    the wrong tool — the read takes no lock and another writer can land in the
-    gap. Use writer() for that.
-    """
+    """Deferred-transaction connection for reads or writes that don't depend on a prior read in
+    the same body — use writer() if they do."""
     conn = connect()
     try:
         yield conn
         conn.commit()
     except BaseException:
-        # close() would roll back implicitly; doing it explicitly keeps the
-        # intent legible and holds even if a caller ever hands the conn onward.
-        conn.rollback()
+        conn.rollback()  # explicit for legibility; close() would roll back implicitly anyway
         raise
     finally:
         conn.close()
@@ -143,29 +84,10 @@ def cursor():
 
 @contextmanager
 def writer():
-    """A serialized write transaction — BEGIN IMMEDIATE, then COMMIT or ROLLBACK.
-
-    Use this for every read-then-write ("read the tail, write the next one"),
-    which the deferred transactions in cursor() cannot make safe. Two problems,
-    one fix:
-
-    1. THE READ TAKES NO LOCK. Python's sqlite3 only auto-opens a transaction
-       ahead of INSERT/UPDATE/DELETE — never for a bare SELECT. So inside
-       cursor(), a SELECT runs in autocommit and another process can commit
-       between it and the INSERT that depends on it. BEGIN IMMEDIATE claims the
-       write lock up front, so the read and the write see one consistent state.
-
-    2. DEFERRED WRITERS DEADLOCK ON UPGRADE. Two deferred transactions can both
-       take read locks and then both try to upgrade to write. Neither can win
-       while the other holds its read lock, and SQLite returns SQLITE_BUSY
-       immediately for that specific case — the busy_timeout does NOT apply to a
-       deadlocked upgrade, so a longer timeout cannot save it. Taking the write
-       lock at BEGIN means there is no upgrade to deadlock on; the loser simply
-       waits its turn, and waiting IS what busy_timeout covers.
-
-    The cost is real and worth naming: this serializes writers. Hold it for the
-    read-modify-write and nothing else — never across an LLM call or an HTTP
-    fetch.
+    """Serialized write transaction (BEGIN IMMEDIATE) for read-then-write sequences — a bare
+    SELECT under cursor() takes no lock, so a plain deferred transaction can race another writer
+    or deadlock on upgrade (SQLITE_BUSY, which busy_timeout does not cover). Hold this only for
+    the read-modify-write itself, never across an LLM call or HTTP fetch.
     """
     conn = connect()
     try:
@@ -196,12 +118,8 @@ def gen_company_code(name: str) -> str:
 
 
 def _ensure_system_tenant(conn) -> None:
-    """Guarantee the reserved sentinel tenant row exists.
-
-    users.company_id is a foreign key into companies, so a Super Admin can only
-    carry the sentinel id if this row is present. schema.sql inserts it on a
-    fresh DB; this covers databases created before the sentinel existed.
-    """
+    """Guarantee the reserved sentinel tenant row exists (covers DBs created before the sentinel
+    existed; schema.sql seeds it on fresh installs)."""
     conn.execute(
         "INSERT OR IGNORE INTO companies (id, name, code, admin_email, status) "
         "VALUES (?,?,?,NULL,'active')",
@@ -210,13 +128,9 @@ def _ensure_system_tenant(conn) -> None:
 
 
 def _migrate_system_admins(conn) -> int:
-    """Move Super Admins off NULL company_id onto the sentinel tenant.
-
-    Ordering is load-bearing: this MUST run before the legacy grandfathering
-    below, which claims every `company_id IS NULL` user. A Super Admin left on
-    NULL is indistinguishable from a pre-tenancy account there, and would be
-    silently adopted into an auto-created company and demoted to its 'admin'.
-    """
+    """Move Super Admins off NULL company_id onto the sentinel tenant. Must run before the legacy
+    grandfathering below, or a Super Admin left on NULL gets silently adopted into an
+    auto-created company."""
     cur = conn.execute(
         "UPDATE users SET company_id=? WHERE is_system_admin=1 AND company_id IS NULL",
         (config.SYSTEM_TENANT_ID,),
@@ -225,13 +139,8 @@ def _migrate_system_admins(conn) -> int:
 
 
 def _migrate_tenancy(conn) -> None:
-    """Additive migration + backfill so pre-tenancy databases keep working.
-
-    Grandfathers existing accounts: each distinct legacy `company` label becomes
-    a Company, the earliest registrant becomes its admin, and everyone is left
-    active so no current user is locked out. Screenings are back-tagged with the
-    owner's company_id for isolation.
-    """
+    """Additive migration + backfill so pre-tenancy databases keep working: each legacy
+    `company` label becomes a Company, and the earliest registrant becomes its admin."""
     ucols = _columns(conn, "users")
     if "company_id" not in ucols:
         conn.execute("ALTER TABLE users ADD COLUMN company_id TEXT")
@@ -250,31 +159,24 @@ def _migrate_tenancy(conn) -> None:
         conn.execute("ALTER TABLE screenings ADD COLUMN client_case_id TEXT")
     if "company_id" not in _columns(conn, "whitelist"):
         conn.execute("ALTER TABLE whitelist ADD COLUMN company_id TEXT")
-    # Indexes now that the columns are guaranteed to exist.
     conn.execute("CREATE INDEX IF NOT EXISTS idx_users_company ON users(company_id)")
-    # Serves the tenant-scoped case ledger (WHERE company_id=? ORDER BY created_at DESC)
-    # without a full-table scan per dashboard load.
+    # Serves the tenant-scoped case ledger query without a full-table scan per dashboard load.
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_screenings_company_created "
         "ON screenings(company_id, created_at)"
     )
 
-    # Sentinel tenant first, then rehome Super Admins onto it — both must happen
-    # before the legacy sweep below reads `company_id IS NULL`.
+    # Sentinel tenant first, then rehome Super Admins — both must precede the legacy sweep below.
     _ensure_system_tenant(conn)
     _migrate_system_admins(conn)
 
-    # Pre-tenancy accounts only. `is_system_admin=0` is not redundant with the
-    # rehoming above: it keeps this query correct even if a Super Admin is
-    # somehow re-introduced on NULL, so a platform account can never be
-    # grandfathered into a customer tenant.
+    # is_system_admin=0 guards against a Super Admin ever being grandfathered into a customer tenant.
     legacy = conn.execute(
         "SELECT id, email, display_name, company, created_at FROM users "
         "WHERE company_id IS NULL AND is_system_admin=0 ORDER BY id"
     ).fetchall()
     if not legacy:
         return
-    # Group legacy users by their (case-insensitive) company label.
     groups: dict[str, list] = {}
     for u in legacy:
         key = (u["company"] or "Independent").strip().lower()
@@ -311,9 +213,8 @@ def u_role_or_analyst(u) -> str:
 
 
 def _migrate_critical_deprecation(conn) -> None:
-    """CLAUDE.md §3: the CRITICAL tier is deprecated — exactly three risk tiers
-    (LOW / MEDIUM / HIGH) exist. Fold legacy CRITICAL rows into HIGH and strip
-    the CRITICAL cut-off from every tenant's stored level_thresholds JSON."""
+    """CLAUDE.md §3: fold legacy CRITICAL rows into HIGH and strip CRITICAL from stored
+    level_thresholds JSON."""
     conn.execute("UPDATE screenings SET risk_level='HIGH' WHERE risk_level='CRITICAL'")
     for row in conn.execute("SELECT org_id, level_thresholds FROM settings").fetchall():
         try:
@@ -329,14 +230,9 @@ def _migrate_critical_deprecation(conn) -> None:
 
 
 def _migrate_premature_closures(conn) -> None:
-    """CLAUDE.md §4: closed statuses written by the old always-flip disposition
-    endpoint are re-derived. A Cleared/Blocked case with no case-level closing
-    disposition and at least one match not covered by its own hit-level closing
-    disposition still has open hits — reopen it for analyst review."""
-    # A case-level closing disposition is a bulk adjudication only when it is
-    # the LATEST closing action (see screening_resolution); an earlier one
-    # superseded by hit-level closes is the accidental artifact this migration
-    # exists to repair.
+    """CLAUDE.md §4: reopens Cleared/Blocked cases that still have open hits under the current
+    derivation (legacy always-flip endpoint artifact)."""
+    # A case-level closing disposition only counts as bulk adjudication when it's the LATEST closing action.
     rows = conn.execute(
         """SELECT s.id FROM screenings s
             WHERE s.status IN ('Cleared','Blocked')
@@ -367,15 +263,117 @@ def _migrate_premature_closures(conn) -> None:
         )
 
 
+def _migrate_monitoring_tenancy(conn) -> None:
+    """Add company_id to monitoring so schedules are tenant-scoped like every other resource —
+    previously only a free-text 'owner' display name was stored, which any authenticated user of
+    any company could read/pause/trigger by guessing sequential MON-0001 ids (cross-tenant IDOR)."""
+    is_new = "company_id" not in _columns(conn, "monitoring")
+    if is_new:
+        conn.execute("ALTER TABLE monitoring ADD COLUMN company_id TEXT")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_monitoring_company ON monitoring(company_id)")
+    if not is_new:
+        return
+    # Backfill from the linked screening's tenant where one exists...
+    conn.execute(
+        """UPDATE monitoring SET company_id = (
+               SELECT s.company_id FROM screenings s WHERE s.id = monitoring.screening_id
+           ) WHERE company_id IS NULL AND screening_id IS NOT NULL"""
+    )
+    # ...otherwise best-effort match on a uniquely-named owner; ambiguous or unmatched rows stay
+    # NULL and become invisible to every tenant (fail closed) rather than visible to all of them.
+    conn.execute(
+        """UPDATE monitoring SET company_id = (
+               SELECT u.company_id FROM users u WHERE u.display_name = monitoring.owner
+           ) WHERE company_id IS NULL
+             AND (SELECT COUNT(*) FROM users u2 WHERE u2.display_name = monitoring.owner) = 1"""
+    )
+
+
+def _migrate_case_id_counter(conn) -> None:
+    """Seed the atomic case-id counter from the highest existing CASE-NNNNNN id, so a database
+    upgrading from the old COUNT(*)-based scheme can't mint an id that collides with one already
+    on disk. Global (not per-tenant), so it lives under company_id='' in the composite-keyed
+    counters table."""
+    if conn.execute("SELECT 1 FROM counters WHERE company_id='' AND name='case_id'").fetchone():
+        return
+    row = conn.execute(
+        "SELECT MAX(CAST(SUBSTR(id, 6) AS INTEGER)) AS n FROM screenings WHERE id LIKE 'CASE-%'"
+    ).fetchone()
+    conn.execute(
+        "INSERT INTO counters (company_id, name, value) VALUES ('', 'case_id', ?)",
+        (row["n"] or 0,),
+    )
+
+
+def _migrate_counters_composite_key(conn) -> None:
+    """counters used to be keyed by name alone (fine when the only row was the global case_id
+    sequence); the new per-tenant system_id sequence needs (company_id, name) as a composite key
+    so two companies can both hold value=1 under name='system_id' without a primary-key collision.
+    SQLite can't ALTER a PRIMARY KEY in place, so this rebuilds the table and re-homes existing
+    rows under company_id='' (the prior, implicitly-global scope)."""
+    if "company_id" in _columns(conn, "counters"):
+        return
+    rows = conn.execute("SELECT name, value FROM counters").fetchall()
+    conn.execute("ALTER TABLE counters RENAME TO counters_old")
+    conn.execute(
+        """CREATE TABLE counters (
+               company_id TEXT    NOT NULL DEFAULT '',
+               name       TEXT    NOT NULL,
+               value      INTEGER NOT NULL,
+               PRIMARY KEY (company_id, name)
+           )"""
+    )
+    conn.executemany(
+        "INSERT INTO counters (company_id, name, value) VALUES ('', ?, ?)",
+        [(r["name"], r["value"]) for r in rows],
+    )
+    conn.execute("DROP TABLE counters_old")
+
+
+def _migrate_system_id_backfill(conn) -> None:
+    """Give every pre-existing screening a per-tenant display id (SYSTEM-NNNNNN) and seed each
+    company's counter to match, so a database upgrading to this feature can't mint a system_id
+    that collides with one already assigned, and every company's search-by-system-id has the
+    column populated from day one."""
+    if "system_id" not in _columns(conn, "screenings"):
+        conn.execute("ALTER TABLE screenings ADD COLUMN system_id TEXT")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_screenings_company_system "
+        "ON screenings(company_id, system_id)"
+    )
+    companies = conn.execute(
+        "SELECT DISTINCT IFNULL(company_id, '') AS cid FROM screenings WHERE system_id IS NULL"
+    ).fetchall()
+    for row in companies:
+        cid = row["cid"]
+        existing = conn.execute(
+            "SELECT value FROM counters WHERE company_id=? AND name='system_id'", (cid,)
+        ).fetchone()
+        n = existing["value"] if existing else 0
+        pending = conn.execute(
+            "SELECT id FROM screenings WHERE IFNULL(company_id,'')=? AND system_id IS NULL "
+            "ORDER BY created_at, id",
+            (cid,),
+        ).fetchall()
+        for r in pending:
+            n += 1
+            conn.execute(
+                "UPDATE screenings SET system_id=? WHERE id=?", (f"SYSTEM-{n:06d}", r["id"])
+            )
+        conn.execute(
+            "INSERT INTO counters (company_id, name, value) VALUES (?, 'system_id', ?) "
+            "ON CONFLICT(company_id, name) DO UPDATE SET value=excluded.value",
+            (cid, n),
+        )
+
+
 def init_db() -> None:
     """Create tables and seed default settings if absent."""
     with _INIT_LOCK, cursor() as conn:
         conn.executescript(config.SCHEMA_PATH.read_text())
-        # Lightweight migration for DBs created before record_hash existed.
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(entities)").fetchall()}
         if "record_hash" not in cols:
             conn.execute("ALTER TABLE entities ADD COLUMN record_hash TEXT")
-        # 10-tier taxonomy columns (additive migration).
         if "source_list_tier" not in cols:
             conn.execute("ALTER TABLE entities ADD COLUMN source_list_tier INTEGER")
         if "source_list_code" not in cols:
@@ -389,6 +387,10 @@ def init_db() -> None:
         _migrate_tenancy(conn)
         _migrate_critical_deprecation(conn)
         _migrate_premature_closures(conn)
+        _migrate_monitoring_tenancy(conn)
+        _migrate_counters_composite_key(conn)
+        _migrate_case_id_counter(conn)
+        _migrate_system_id_backfill(conn)
         existing = conn.execute("SELECT org_id FROM settings WHERE org_id='default'").fetchone()
         if not existing:
             row = config.default_settings_row()
@@ -401,8 +403,6 @@ def init_db() -> None:
                 row,
             )
 
-
-# --- Settings ---------------------------------------------------------------
 
 def get_settings(org_id: str = "default") -> dict:
     with cursor() as conn:
@@ -441,8 +441,6 @@ def update_settings(org_id: str, patch: dict) -> dict:
     return get_settings(org_id)
 
 
-# --- Entities / candidates --------------------------------------------------
-
 def upsert_entity(entity: dict, names: list[dict]) -> None:
     with cursor() as conn:
         entity.setdefault("record_hash", None)
@@ -475,14 +473,8 @@ def upsert_entity(entity: dict, names: list[dict]) -> None:
 
 def load_candidates(categories: list[str] | None,
                     tiers: list[int] | None = None) -> list[sqlite3.Row]:
-    """Load entities (with their names), filtered by category and/or taxonomy tier.
-
-    Pass `categories` for the classic module screen, `tiers` for the tier-scoped
-    commercial routes (`/api/v1/screen/*`), or both. In production this is
-    preceded by a blocking/pre-filter (normalized n-gram / FTS) so we never
-    brute-force 68k rows; the demo dataset does a full scan with in-Python
-    scoring identical to the unit-tested engine.
-    """
+    """Load entities (with their names), filtered by category and/or taxonomy tier; pass either,
+    both, or neither."""
     conds, params = [], []
     if categories:
         conds.append(f"category IN ({','.join('?' * len(categories))})")
@@ -505,13 +497,9 @@ def load_candidates(categories: list[str] | None,
 
 
 def watchlist_version() -> str:
-    """Cheap fingerprint of the candidate store, for screen-cache keying.
-
-    Changes whenever ingestion inserts, updates (upsert bumps ingested_at) or
-    deletes a record, so a cached match set can never survive a watchlist
-    refresh. A single aggregate over ~68k rows is a few ms — negligible next to
-    the full fuzzy scan it lets us skip.
-    """
+    """Cheap fingerprint of the candidate store for screen-cache keying — changes on any
+    ingestion insert/update/delete, so a cached match set can never survive a watchlist
+    refresh."""
     with cursor() as conn:
         r = conn.execute(
             "SELECT COUNT(*) AS c, COALESCE(MAX(ingested_at), '') AS m FROM entities"
@@ -558,30 +546,64 @@ def entity_count() -> dict:
     return {"total": total, "by_category": {r["category"]: r["c"] for r in rows}}
 
 
-# --- Screenings / matches ---------------------------------------------------
-
 def next_case_id() -> str:
-    with cursor() as conn:
-        n = conn.execute("SELECT COUNT(*) c FROM screenings").fetchone()["c"]
-    return f"CASE-{n + 1:06d}"
+    # writer() (BEGIN IMMEDIATE), not cursor(): a COUNT(*)-then-format under a bare deferred
+    # transaction is a read-then-write race — two concurrent screenings can compute the same
+    # id and the second INSERT then 500s on the screenings.id primary key. The increment is
+    # held only for this one short transaction, never across the insert or any LLM call.
+    # This is the internal, globally-unique key (FK target for matches/dispositions/audit) —
+    # not what's shown to analysts. See next_system_id() for the per-tenant display id.
+    with writer() as conn:
+        conn.execute(
+            "INSERT INTO counters (company_id, name, value) VALUES ('', 'case_id', 1) "
+            "ON CONFLICT(company_id, name) DO UPDATE SET value = value + 1"
+        )
+        n = conn.execute(
+            "SELECT value FROM counters WHERE company_id='' AND name='case_id'"
+        ).fetchone()["value"]
+    return f"CASE-{n:06d}"
+
+
+def next_system_id(conn: sqlite3.Connection, company_id: str | None) -> str:
+    """Per-tenant sequential internal id (SYSTEM-000001) — never surfaced to the UI, search, or
+    reports (see routers/screen.py, which pops it before returning any case JSON). It exists only
+    so screenings.system_id can be assigned without a cross-tenant collision, scoped by
+    (company_id, 'system_id') in counters so two different companies can each land on
+    SYSTEM-000001 (the actual cross-tenant-unique key stays screenings.id / next_case_id()).
+
+    Must be called with a connection already inside a writer() transaction (BEGIN IMMEDIATE):
+    a bare cursor() read-then-write here would race two concurrent screenings for the same
+    tenant, exactly like the old COUNT(*)-based next_case_id() used to.
+    """
+    key = company_id or ""
+    conn.execute(
+        "INSERT INTO counters (company_id, name, value) VALUES (?, 'system_id', 1) "
+        "ON CONFLICT(company_id, name) DO UPDATE SET value = value + 1",
+        (key,),
+    )
+    n = conn.execute(
+        "SELECT value FROM counters WHERE company_id=? AND name='system_id'", (key,)
+    ).fetchone()["value"]
+    return f"SYSTEM-{n:06d}"
 
 
 def insert_screening(screening: dict, matches: list[dict]) -> None:
-    # §3 write-guard: the deprecated CRITICAL tier must never reach storage,
-    # whatever the caller — fold it (and any unknown value) via the one
-    # sanctioned normaliser.
+    # §3 write-guard: CRITICAL must never reach storage — fold via the one sanctioned normaliser.
     from .matching.risk import normalize_level
 
-    with cursor() as conn:
+    # writer(), not cursor(): next_system_id() is a read-then-write against the per-tenant
+    # counter and must be atomic with this insert, same reasoning as next_case_id() above.
+    with writer() as conn:
         screening.setdefault("company_id", None)
         screening.setdefault("client_case_id", None)
         screening["risk_level"] = normalize_level(screening.get("risk_level"))
+        screening["system_id"] = next_system_id(conn, screening.get("company_id"))
         conn.execute(
             """INSERT INTO screenings
-                 (id, company_id, client_case_id, inquiry_ref, batch_id, subject_type,
+                 (id, company_id, system_id, client_case_id, inquiry_ref, batch_id, subject_type,
                   subject_name, subject_data, threshold, modules, risk_level, risk_score,
                   hit_count, escalate, status, owner)
-               VALUES (:id,:company_id,:client_case_id,:inquiry_ref,:batch_id,:subject_type,
+               VALUES (:id,:company_id,:system_id,:client_case_id,:inquiry_ref,:batch_id,:subject_type,
                        :subject_name,:subject_data,:threshold,:modules,:risk_level,:risk_score,
                        :hit_count,:escalate,:status,:owner)""",
             screening,
@@ -599,9 +621,7 @@ def insert_screening(screening: dict, matches: list[dict]) -> None:
 
 
 def get_screening(case_id: str) -> dict | None:
-    # Join each match back to its watchlist entity so the case view can show the
-    # record's own identifiers (DOB/passport/nationality) — the transparency
-    # metadata explaining why the name matched.
+    # Join back to the watchlist entity so the case view can show why the name matched (DOB/passport/nationality).
     from .crypto import decrypt_field
     from .source_links import source_url
     from .taxonomy import TIERS
@@ -668,28 +688,43 @@ def list_screenings(limit: int = 50, offset: int = 0,
     return [_with_match_percent(r) for r in rows]
 
 
+def search_screenings(company_id: str, query: str, limit: int = 50, offset: int = 0) -> list[dict]:
+    """Tenant-locked search across the analyst-facing lookup fields: manual CASE ID, REFERENCE,
+    SUBJECT (the internal system_id column is deliberately excluded — it's never surfaced to end
+    users at all, see routers/screen.py). company_id is mandatory and ANDed into every branch of
+    the OR, so two tenants holding the identical CASE_ID/REFERENCE/SUBJECT text never see each
+    other's rows. A missing company_id fails closed to no results rather than ever searching
+    cross-tenant."""
+    if not company_id:
+        return []
+    like = f"%{query}%"
+    with cursor() as conn:
+        rows = conn.execute(
+            _LEDGER_SELECT + """ WHERE s.company_id = ? AND (
+                s.client_case_id LIKE ? OR
+                s.inquiry_ref LIKE ? OR
+                s.subject_name LIKE ?
+            ) ORDER BY s.created_at DESC LIMIT ? OFFSET ?""",
+            (company_id, like, like, like, limit, offset),
+        ).fetchall()
+    return [_with_match_percent(r) for r in rows]
+
+
 def update_screening_status(case_id: str, status: str) -> None:
     with cursor() as conn:
         conn.execute("UPDATE screenings SET status=? WHERE id=?", (status, case_id))
 
 
-# Dispositions that adjudicate-and-close a hit. POTENTIAL_MATCH and ESCALATED
-# are interim flags, not closures.
+# POTENTIAL_MATCH and ESCALATED are interim flags, not closures.
 CLOSING_DISPOSITIONS = ("FALSE_POSITIVE", "TRUE_MATCH")
 
-# Statuses that mean "the case is closed" — only writable when every hit is
-# adjudicated (CLAUDE.md §4).
+# Only writable when every hit is adjudicated (CLAUDE.md §4).
 CLOSED_STATUSES = ("Cleared", "Blocked")
 
 
 def screening_resolution(screening_id: str) -> dict:
-    """CLAUDE.md §4 derivation: how many of a case's matches are explicitly
-    adjudicated. A case-level closing disposition (match_entity_id NULL) is a
-    bulk adjudication of every hit — but only when it is the LATEST closing
-    action: hit-level adjudications recorded after it prove the case was still
-    being worked, so coverage is then derived per hit. A match counts as
-    closed only when its entity_id carries its own closing disposition; a
-    match with no entity_id can never be closed implicitly."""
+    """CLAUDE.md §4 derivation of how many of a case's matches are adjudicated; a case-level
+    closing disposition only counts as bulk-closing when it's the latest closing action."""
     with cursor() as conn:
         match_ids = [r["entity_id"] for r in conn.execute(
             "SELECT entity_id FROM matches WHERE screening_id=?", (screening_id,)
@@ -714,29 +749,36 @@ def screening_resolution(screening_id: str) -> dict:
     }
 
 
-# --- Monitoring -------------------------------------------------------------
-
 def insert_monitoring(mon: dict) -> None:
     with cursor() as conn:
         conn.execute(
             """INSERT INTO monitoring
-                 (id, screening_id, subject_name, subject_data, frequency, threshold,
+                 (id, company_id, screening_id, subject_name, subject_data, frequency, threshold,
                   active, owner, next_run_at)
-               VALUES (:id,:screening_id,:subject_name,:subject_data,:frequency,:threshold,
+               VALUES (:id,:company_id,:screening_id,:subject_name,:subject_data,:frequency,:threshold,
                        :active,:owner,:next_run_at)""",
             mon,
         )
 
 
-def list_monitoring(owner: str | None = None) -> list[dict]:
+def list_monitoring(company_id: str | None = None) -> list[dict]:
+    """Tenant-scoped by default. `company_id=None` returns every schedule platform-wide and must
+    only be used by trusted internal callers (e.g. the monitoring scheduler job), never a route
+    that returns results straight to a tenant user."""
     with cursor() as conn:
-        if owner:
+        if company_id:
             rows = conn.execute(
-                "SELECT * FROM monitoring WHERE owner=? ORDER BY next_run_at", (owner,)
+                "SELECT * FROM monitoring WHERE company_id=? ORDER BY next_run_at", (company_id,)
             ).fetchall()
         else:
             rows = conn.execute("SELECT * FROM monitoring ORDER BY next_run_at").fetchall()
     return [dict(r) for r in rows]
+
+
+def get_monitoring(mon_id: str) -> dict | None:
+    with cursor() as conn:
+        row = conn.execute("SELECT * FROM monitoring WHERE id=?", (mon_id,)).fetchone()
+    return dict(row) if row else None
 
 
 def set_monitoring_active(mon_id: str, active: bool) -> None:
@@ -750,25 +792,10 @@ def next_monitoring_id() -> str:
     return f"MON-{n + 1:04d}"
 
 
-# --- Audit ledger -----------------------------------------------------------
-
 def append_audit(action: str, actor: str, resource_type: str, resource_id: str, payload: dict) -> dict:
-    """Append a hash-chained entry, serialized against every other appender.
-
-    The tail read and the insert are ONE atomic step, and must be: both the new
-    entry's `seq` and its `prev_hash` are derived from the current tail, so
-    anything that commits in between makes the entry we just built wrong.
-
-    This ran under `cursor()` before, which could not hold that. The SELECT took
-    no lock (sqlite3 opens no transaction for a bare SELECT), leaving the
-    _LEDGER_LOCK — a plain threading.Lock — as the only thing serializing
-    appends. That is enough for one process and nothing more: under
-    `uvicorn --workers N`, two workers both read tail seq=N, both build entry
-    N+1, and the second INSERT hits `seq INTEGER PRIMARY KEY` and raises
-    IntegrityError. The primary key does keep the chain from forking, so this
-    fails loudly rather than corrupting — but it fails on a compliance write,
-    which is not a trade worth taking when BEGIN IMMEDIATE simply removes it.
-    """
+    """Append a hash-chained entry; the tail read and insert must be one atomic step (writer()),
+    since both seq and prev_hash derive from the current tail and a plain lock can't serialize
+    across uvicorn worker processes."""
     with _LEDGER_LOCK, writer() as conn:
         last = conn.execute(
             "SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC LIMIT 1"
@@ -805,14 +832,8 @@ def read_audit(limit: int = 100, resource_id: str | None = None) -> list[dict]:
 
 def read_audit_for_company(company_id: str, limit: int = 100,
                            resource_id: str | None = None) -> list[dict]:
-    """Tenant-scoped ledger read.
-
-    The hash chain itself is global (integrity is verified across all entries),
-    but this only RETURNS entries whose resource belongs to the company: its
-    screenings (case ids) or its users (emails). A resource_id filter is honored
-    only if that resource is in-scope, so one tenant can never read another's
-    case audit slice.
-    """
+    """Tenant-scoped ledger read: the hash chain is global, but only entries whose resource
+    (case id or user email) belongs to the company are returned."""
     with cursor() as conn:
         case_ids = {r["id"] for r in conn.execute(
             "SELECT id FROM screenings WHERE company_id=?", (company_id,)).fetchall()}
@@ -843,8 +864,6 @@ def read_full_chain() -> list[dict]:
     return [dict(r) for r in rows]
 
 
-# --- Ingestion bookkeeping --------------------------------------------------
-
 def record_ingestion(source: str, status: str, records: int, detail: str,
                      started_at: str, finished_at: str) -> None:
     with cursor() as conn:
@@ -864,27 +883,53 @@ def last_successful_sync() -> str | None:
     return r["m"] if r else None
 
 
-def sync_status_by_source() -> list[dict]:
-    """Latest run per source (status + records + when)."""
+def sync_status_by_source(active_names: set[str] | list[str] | None = None) -> list[dict]:
+    """Latest run per source (status + records + when). `active_names` should be the
+    current source names from ingestion.sources — when given, rows for sources that
+    have since been removed from that registry (e.g. a discontinued feed) are excluded
+    so the health check never shows a stale/historical source as if it were still live."""
+    query = """SELECT source, status, records, detail, finished_at FROM ingestion_runs r
+               WHERE id = (SELECT MAX(id) FROM ingestion_runs WHERE source = r.source)"""
+    params: tuple = ()
+    if active_names is not None:
+        names = list(active_names)
+        if not names:
+            return []
+        query += f" AND source IN ({','.join('?' for _ in names)})"
+        params = tuple(names)
+    query += " ORDER BY source"
     with cursor() as conn:
-        rows = conn.execute(
-            """SELECT source, status, records, detail, finished_at FROM ingestion_runs r
-               WHERE id = (SELECT MAX(id) FROM ingestion_runs WHERE source = r.source)
-               ORDER BY source"""
-        ).fetchall()
+        rows = conn.execute(query, params).fetchall()
     return [dict(r) for r in rows]
 
 
-# --- Live activity feed ------------------------------------------------------
+def get_source_sync_meta(source_key: str) -> dict | None:
+    """Cached ETag / Last-Modified for a source's last successful download, so the next
+    sync can send a conditional GET and skip re-downloading an unchanged file."""
+    with cursor() as conn:
+        r = conn.execute(
+            "SELECT etag, last_modified FROM source_sync_meta WHERE source_key=?",
+            (source_key,),
+        ).fetchone()
+    return dict(r) if r else None
+
+
+def set_source_sync_meta(source_key: str, *, etag: str | None, last_modified: str | None) -> None:
+    if not etag and not last_modified:
+        return
+    with cursor() as conn:
+        conn.execute(
+            """INSERT INTO source_sync_meta (source_key, etag, last_modified, updated_at)
+               VALUES (?,?,?,datetime('now'))
+               ON CONFLICT(source_key) DO UPDATE SET
+                 etag=excluded.etag, last_modified=excluded.last_modified, updated_at=excluded.updated_at""",
+            (source_key, etag, last_modified),
+        )
+
 
 def recent_activity(company_id: str, limit: int = 25) -> list[dict]:
-    """Unified, tenant-scoped stream of recent operational events.
-
-    Merges screenings, dispositions/escalations and user access decisions into
-    one time-ordered feed so the console can render the Latest Activity History.
-    All timestamps are UTC 'YYYY-MM-DD HH:MM:SS' strings (lexicographically
-    sortable). Structured so the client composes the sentence + relative time.
-    """
+    """Unified, tenant-scoped, time-ordered feed of screenings, dispositions/escalations and
+    user access decisions for the Latest Activity History."""
     events: list[dict] = []
     with cursor() as conn:
         for r in conn.execute(
@@ -924,15 +969,9 @@ def recent_activity(company_id: str, limit: int = 25) -> list[dict]:
     return events[:limit]
 
 
-# --- Analytics --------------------------------------------------------------
-
 def analytics(since: str | None, company_id: str | None = None) -> dict:
-    """Aggregate screening + disposition metrics, optionally since a datetime.
-
-    `since` is a SQLite datetime string ('YYYY-MM-DD HH:MM:SS') or None for
-    all-time. Buckets screenings into individual / corporate / batch. When
-    `company_id` is given, metrics are isolated to that tenant.
-    """
+    """Aggregate screening + disposition metrics, optionally since a SQLite datetime string
+    and/or scoped to a tenant."""
     conds, params = [], []
     if since:
         conds.append("created_at >= ?")
@@ -970,7 +1009,6 @@ def analytics(since: str | None, company_id: str | None = None) -> dict:
             tuple(dparams),
         ).fetchall()
 
-        # risk-level distribution for the same window
         risk = conn.execute(
             f"SELECT risk_level, COUNT(*) c FROM screenings {where} GROUP BY risk_level",
             params,
@@ -997,23 +1035,11 @@ def analytics(since: str | None, company_id: str | None = None) -> dict:
     }
 
 
-# --- Companies (tenants) -----------------------------------------------------
-
 def create_company(name: str, admin_email: str, preferred_id: str | None = None,
                    preferred_code: str | None = None) -> dict:
-    """Create a Company tenant with a unique slug id + shared join code.
-
-    `preferred_id` / `preferred_code` let the System Admin honour a requester's
-    desired company id/code; if either collides it falls back to a generated,
-    guaranteed-unique value so provisioning never fails.
-
-    writer(), because the uniqueness loops below are read-then-write: they prove
-    a slug/code is free and then claim it. Under cursor() those SELECTs took no
-    lock, so two admins approving similarly-named tenants at once could both
-    clear the loop on the same slug and race to INSERT it — the PRIMARY KEY
-    turns that into a failed provision. BEGIN IMMEDIATE makes "check then claim"
-    indivisible, which is the only thing that made the loops meaningful.
-    """
+    """Create a Company tenant with a unique slug id + shared join code; uses writer() because
+    the uniqueness loops below are read-then-write (check-then-claim) and would otherwise race
+    under concurrent approvals."""
     slug = _slugify(preferred_id or name)
     with writer() as conn:
         base, n = slug, 1
@@ -1032,26 +1058,11 @@ def create_company(name: str, admin_email: str, preferred_id: str | None = None,
 
 
 def set_company_status(company_id: str, status: str) -> dict | None:
-    """Suspend or reactivate a whole tenant. Suspending immediately blocks access
-    for every user matching that company_id (enforced in deps.require_active).
-
-    Invalidates the tenant-status cache here rather than in the router, so the
-    cutoff is immediate for EVERY caller of this function — no path can change a
-    status and leave a stale 'active' cached behind it.
-
-    Two invalidations, because there are two audiences:
-      * the outbox row, published INSIDE this transaction, reaches the sibling
-        worker processes (see invalidation.py). It is in-transaction on purpose
-        — a suspend that committed without its event would leave every other
-        worker serving the tenant for a full TTL, and an event that committed
-        without its suspend would be a lie.
-      * the local drop after commit covers THIS process, which never reads its
-        own outbox row. Ordered after the commit so a rolled-back suspend cannot
-        evict a still-correct entry.
-    """
+    """Suspend or reactivate a tenant (enforced in deps.require_active); invalidates both the
+    in-transaction outbox event (for sibling workers) and this process's local cache entry
+    after commit."""
     if company_id == config.SYSTEM_TENANT_ID:
-        # Suspending the sentinel would lock every Super Admin out of the console
-        # with no in-app way back in.
+        # Suspending the sentinel would lock every Super Admin out with no way back in.
         raise ValueError("The reserved system tenant cannot change status.")
     with writer() as conn:
         conn.execute("UPDATE companies SET status=? WHERE id=?", (status, company_id))
@@ -1062,11 +1073,8 @@ def set_company_status(company_id: str, status: str) -> dict | None:
 
 
 def list_companies_with_stats() -> list[dict]:
-    """All tenants + their status + active/total user counts (platform metadata).
-
-    Deliberately returns NO screening/client data — only tenant management fields
-    a System Admin needs, keeping the super-admin view GDPR/AML privacy-safe.
-    """
+    """All tenants + status + user counts; deliberately excludes screening/client data to keep
+    the super-admin view GDPR/AML privacy-safe."""
     with cursor() as conn:
         # The sentinel tenant is platform plumbing, not a customer — never list it.
         rows = conn.execute(
@@ -1082,11 +1090,8 @@ def list_companies_with_stats() -> list[dict]:
 
 
 def platform_metrics() -> dict:
-    """Aggregate, non-sensitive platform totals for the System Admin dashboard.
-
-    Every company count excludes the sentinel tenant so the console reports real
-    customers only.
-    """
+    """Aggregate platform totals for the System Admin dashboard; company counts exclude the
+    sentinel tenant."""
     sys_id = (config.SYSTEM_TENANT_ID,)
     with cursor() as conn:
         companies = conn.execute(
@@ -1111,8 +1116,6 @@ def platform_metrics() -> dict:
         "pending_requests": pending_requests,
     }
 
-
-# --- Tenant access requests (System Admin onboarding pipeline) ---------------
 
 def create_tenant_request(requested_name: str, contact_email: str,
                           requested_code: str | None = None,
@@ -1169,12 +1172,9 @@ def set_tenant_request_status(request_id: int, status: str,
     return dict(r) if r else None
 
 
-# --- System (Super) Admin accounts ------------------------------------------
-
 def create_system_admin(email: str, display_name: str, password_hash: str) -> dict:
-    """Provision a platform Super Admin: bound to the reserved sentinel tenant
-    (config.SYSTEM_TENANT_ID, never NULL), flagged is_system_admin=1, role
-    'system_admin'. Idempotent-friendly upsert on email."""
+    """Provision a platform Super Admin bound to the sentinel tenant (never NULL); idempotent
+    upsert on email."""
     with cursor() as conn:
         _ensure_system_tenant(conn)  # FK target must exist before we reference it
         existing = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
@@ -1237,22 +1237,15 @@ def _load_company_status(company_id: str) -> str | None:
 
 
 def company_status(company_id: str) -> str | None:
-    """A tenant's platform status ('active' | 'suspended'), cached briefly.
-
-    This is the hot path: it runs on every authenticated request via
-    require_active. Returns None for an unknown tenant. Writes go through
-    set_company_status(), which invalidates the key, so a suspend is effective
-    immediately rather than after the TTL.
-    """
+    """A tenant's platform status ('active' | 'suspended'), cached briefly; runs on every
+    authenticated request via require_active, so writes go through set_company_status() to
+    invalidate immediately rather than waiting out the TTL."""
     return cache.tenant_status(company_id, _load_company_status)
 
 
 def get_company_by_code(code: str) -> dict | None:
-    """Resolve a tenant by its shared join code (public signup path).
-
-    The reserved sentinel tenant is unjoinable: its code must never enrol a
-    public registrant into the platform's own tenant.
-    """
+    """Resolve a tenant by its shared join code (public signup path); the sentinel tenant is
+    unjoinable."""
     with cursor() as conn:
         r = conn.execute(
             "SELECT * FROM companies WHERE (code=? COLLATE NOCASE) AND id <> ?",
@@ -1269,8 +1262,6 @@ def find_company_by_name(name: str) -> dict | None:
         ).fetchone()
     return dict(r) if r else None
 
-
-# --- Users ------------------------------------------------------------------
 
 def create_user(email: str, display_name: str, company: str, password_hash: str,
                 role: str = "analyst", company_id: str | None = None,
@@ -1322,8 +1313,6 @@ def set_user_status(user_id: int, status: str) -> dict | None:
     return dict(r) if r else None
 
 
-# --- Delta processing -------------------------------------------------------
-
 def source_hashes(source: str) -> dict[str, str]:
     """Return {entity_id: record_hash} currently stored for a source."""
     with cursor() as conn:
@@ -1356,8 +1345,6 @@ def recent_deltas(limit: int = 50) -> list[dict]:
         ).fetchall()
     return [dict(r) for r in rows]
 
-
-# --- Whitelist ("Good Guy" suppression) -------------------------------------
 
 def add_whitelist(subject_key: str, subject_label: str, entity_id: str | None,
                   reason: str, created_by: str, company_id: str | None = None) -> dict:
@@ -1410,8 +1397,6 @@ def delete_whitelist(wl_id: int) -> None:
         conn.execute("DELETE FROM whitelist WHERE id=?", (wl_id,))
 
 
-# --- Dispositions -----------------------------------------------------------
-
 def add_disposition(screening_id: str, match_entity_id: str | None, disposition: str,
                     justification: str, analyst: str) -> dict:
     with cursor() as conn:
@@ -1432,5 +1417,31 @@ def list_dispositions(screening_id: str) -> list[dict]:
     with cursor() as conn:
         rows = conn.execute(
             "SELECT * FROM dispositions WHERE screening_id=? ORDER BY id", (screening_id,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def add_google_disposition(screening_id: str, result_url: str, result_title: str | None,
+                           disposition: str, justification: str, analyst: str) -> dict:
+    """Advisory closure of a Google/open-source search result — never touches
+    `dispositions` or case status (see google_dispositions in schema.sql)."""
+    with cursor() as conn:
+        conn.execute(
+            """INSERT INTO google_dispositions
+                 (screening_id, result_url, result_title, disposition, justification, analyst)
+               VALUES (?,?,?,?,?,?)""",
+            (screening_id, result_url, result_title, disposition, justification, analyst),
+        )
+        r = conn.execute(
+            "SELECT * FROM google_dispositions WHERE screening_id=? ORDER BY id DESC LIMIT 1",
+            (screening_id,),
+        ).fetchone()
+    return dict(r)
+
+
+def list_google_dispositions(screening_id: str) -> list[dict]:
+    with cursor() as conn:
+        rows = conn.execute(
+            "SELECT * FROM google_dispositions WHERE screening_id=? ORDER BY id", (screening_id,)
         ).fetchall()
     return [dict(r) for r in rows]

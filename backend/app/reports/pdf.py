@@ -1,12 +1,4 @@
-"""
-Regulator-ready report generation.
-
-Compiles a screening case, its matches, AI compliance narratives, match
-percentages and the relevant audit-trail slice into a PDF. Uses reportlab when
-available; otherwise returns a clean, self-contained HTML report (so the
-endpoint always works). Both formats carry the same content and a footer noting
-that the engine is a framework tool requiring human analyst determination.
-"""
+"""Regulator-ready report generation: renders a screening case + audit trail to PDF via reportlab, falling back to an equivalent self-contained HTML report when reportlab is unavailable."""
 
 from __future__ import annotations
 
@@ -23,14 +15,36 @@ try:
     from reportlab.platypus import (
         SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
     )
+    from .brand import BRAND_BLUE, brand_logo
     _HAVE_REPORTLAB = True
 except Exception:  # noqa: BLE001
     _HAVE_REPORTLAB = False
 
+# Institutional finance palette (CLAUDE.md §6): crimson/amber/forest-green semantic
+# tones, single corporate blue accent — no cream/ink/slate, no gradients.
 _LEVEL_COLOR = {
-    "HIGH": "#c2410c", "MEDIUM": "#a16207",
-    "LOW": "#2563eb", "CLEAR": "#15803d",
+    "HIGH": "#C82333", "MEDIUM": "#E0A800",
+    "LOW": BRAND_BLUE, "CLEAR": "#218838",
 }
+
+_DISPOSITION_LABEL = {
+    "FALSE_POSITIVE": "False Positive", "TRUE_MATCH": "Confirmed True Match",
+    "PARTIAL_MATCH": "Partial Match", "POTENTIAL_MATCH": "Potential Match", "ESCALATED": "Escalated",
+}
+
+
+def _resolution_lookup(case: dict):
+    """Map a match's entity_id to its latest disposition, falling back to the
+    latest case-level (bulk) disposition — display-only; does not affect §4 status."""
+    disps = case.get("dispositions") or []
+    by_entity: dict[str, dict] = {}
+    bulk = None
+    for d in disps:
+        if d.get("match_entity_id"):
+            by_entity[d["match_entity_id"]] = d
+        else:
+            bulk = d
+    return lambda entity_id: by_entity.get(entity_id) or bulk
 
 
 def _matches(case: dict) -> list[dict]:
@@ -56,37 +70,31 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=A4, topMargin=14 * mm, bottomMargin=16 * mm,
-        leftMargin=16 * mm, rightMargin=16 * mm, title=f"Kilalanin Report {case['id']}",
+        leftMargin=16 * mm, rightMargin=16 * mm,
+        title=f"Kilalanin Report {case.get('client_case_id') or case['subject_name']}",
     )
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle("Small", parent=styles["Normal"], fontSize=8, textColor=colors.HexColor("#64748b")))
+    styles.add(ParagraphStyle("Small", parent=styles["Normal"], fontSize=8, textColor=colors.HexColor("#5b6270")))
     styles.add(ParagraphStyle("Cell", parent=styles["Normal"], fontSize=8.5, leading=11))
     styles.add(ParagraphStyle("CellBold", parent=styles["Cell"], fontName="Helvetica-Bold"))
     styles.add(ParagraphStyle("SectionH", parent=styles["Heading3"], fontSize=11,
-                              textColor=colors.HexColor("#0f172a"), spaceBefore=4, spaceAfter=4))
-    ink, line, soft = colors.HexColor("#0f172a"), colors.HexColor("#e2e8f0"), colors.HexColor("#f8fafc")
+                              textColor=colors.HexColor("#0A1128"), spaceBefore=4, spaceAfter=4))
+    ink, line, soft = colors.HexColor("#0A1128"), colors.HexColor("#e2e6ee"), colors.HexColor("#F8F9FA")
     level = case["risk_level"]
-    level_color = colors.HexColor(_LEVEL_COLOR.get(level, "#334155"))
+    level_color = colors.HexColor(_LEVEL_COLOR.get(level, "#5b6270"))
     story = []
 
-    # --- Letterhead: placeholder corporate logo + title band -----------------
-    logo = Table([["KN"]], colWidths=[16 * mm], rowHeights=[16 * mm])
-    logo.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#4f46e5")),
-        ("TEXTCOLOR", (0, 0), (-1, -1), colors.white),
-        ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 13),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-    ]))
+    logo = brand_logo(16 * mm)
     title_cell = [
         Paragraph("<b>KILALANIN COMPLIANCE SUITE</b>", ParagraphStyle(
             "brand", parent=styles["Normal"], fontSize=13, textColor=ink)),
         Paragraph("Sanctions, PEP &amp; Adverse-Media Screening Report", styles["Small"]),
         Paragraph("<b>CONFIDENTIAL</b> — for authorised compliance use only", ParagraphStyle(
-            "conf", parent=styles["Small"], textColor=colors.HexColor("#b91c1c"))),
+            "conf", parent=styles["Small"], textColor=colors.HexColor("#C82333"))),
     ]
     head = Table([[logo, title_cell,
-                   Paragraph(f"<b>{case.get('client_case_id') or case['id']}</b><br/>"
-                             f"<font size=7 color='#64748b'>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</font>",
+                   Paragraph(f"<b>{case.get('client_case_id') or '—'}</b><br/>"
+                             f"<font size=7 color='#5b6270'>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</font>",
                              ParagraphStyle("cid", parent=styles["Normal"], fontSize=11, alignment=2))]],
                   colWidths=[18 * mm, 105 * mm, 55 * mm])
     head.setStyle(TableStyle([
@@ -95,7 +103,6 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
     ]))
     story += [head, Spacer(1, 10)]
 
-    # --- Risk banner ---------------------------------------------------------
     banner = Table([[
         Paragraph(f"<b>{level}</b>", ParagraphStyle("bl", parent=styles["Normal"], fontSize=15, textColor=colors.white)),
         Paragraph(f"Composite score <b>{case['risk_score']}/100</b> &nbsp;·&nbsp; "
@@ -111,7 +118,6 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
     ]))
     story += [banner, Spacer(1, 12)]
 
-    # --- Two-column metadata grid: Case + Subject ----------------------------
     def kv_table(pairs):
         rows = [[Paragraph(k, styles["Small"]), Paragraph(html.escape(str(v)), styles["Cell"])] for k, v in pairs]
         t = Table(rows, colWidths=[32 * mm, 55 * mm])
@@ -122,8 +128,7 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
         return t
 
     case_meta = kv_table([
-        ("Case ID", case.get("client_case_id") or case["id"]),
-        ("System Reference", case["id"]),
+        ("Case ID", case.get("client_case_id") or "—"),
         ("Reference / Report ID", case.get("inquiry_ref") or "—"),
         ("Escalation Flagged", "Yes" if case.get("escalate") else "No"),
         ("Owner / Analyst", case["owner"]),
@@ -143,23 +148,22 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
                               ("LEFTPADDING", (1, 0), (1, 0), 8)]))
     story += [grid, Spacer(1, 14)]
 
-    # --- Match matrix --------------------------------------------------------
     story.append(Paragraph("MATCH FINDINGS", styles["SectionH"]))
     matches = _matches(case)
+    resolution_for = _resolution_lookup(case)
     if not matches:
         story.append(Paragraph("No matches returned. Subject is Clear.", styles["Cell"]))
     else:
         hdr = [Paragraph(f"<b>{h}</b>", ParagraphStyle("th", parent=styles["Cell"], textColor=colors.white))
-               for h in ("#", "Matched Name", "Tier · List Code", "List / Program", "Match", "Missing Markers")]
+               for h in ("#", "Matched Name", "List Code", "List / Program", "Match", "Missing Markers")]
         data = [hdr]
         for i, m in enumerate(matches, 1):
-            tier = m.get("source_list_tier")
             code = m.get("source_list_code") or m.get("category", "")
             missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "—"
             data.append([
                 Paragraph(str(i), styles["Cell"]),
                 Paragraph(html.escape(m["matched_name"]), styles["CellBold"]),
-                Paragraph(f"T{tier} · {html.escape(str(code))}" if tier else html.escape(str(code)), styles["Cell"]),
+                Paragraph(html.escape(str(code)), styles["Cell"]),
                 Paragraph(html.escape(f"{m['source']}" + (f" · {m['program']}" if m.get("program") else "")), styles["Cell"]),
                 Paragraph(f"<b>{float(m['score'])*100:.1f}%</b>", styles["Cell"]),
                 Paragraph(html.escape(missing), styles["Cell"]),
@@ -172,15 +176,19 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("LEFTPADDING", (0, 0), (-1, -1), 5),
         ]))
         story += [mt, Spacer(1, 8)]
-        # Narratives beneath the matrix.
         for i, m in enumerate(matches, 1):
             if m.get("narrative"):
                 story.append(Paragraph(
                     f"<b>[{i}] {html.escape(m['matched_name'])}:</b> {html.escape(m['narrative'])}",
                     ParagraphStyle("narr", parent=styles["Cell"], leftIndent=4, spaceAfter=3)))
+            d = resolution_for(m.get("entity_id"))
+            if d:
+                res_label = _DISPOSITION_LABEL.get(d["disposition"], d["disposition"])
+                story.append(Paragraph(
+                    f"<b>[{i}] Resolution:</b> {html.escape(res_label)} — {html.escape(d['justification'])}",
+                    ParagraphStyle("res", parent=styles["Cell"], leftIndent=4, spaceAfter=3, textColor=ink)))
     story.append(Spacer(1, 12))
 
-    # --- Audit trail ---------------------------------------------------------
     story.append(Paragraph("AUDIT TRAIL (SHA-256 HASH-CHAINED)", styles["SectionH"]))
     audit_data = [[Paragraph(f"<b>{h}</b>", ParagraphStyle("ath", parent=styles["Cell"], textColor=colors.white))
                    for h in ("Seq", "Action", "Actor", "Recorded (UTC)", "Entry hash")]]
@@ -198,7 +206,6 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
     ]))
     story += [at, Spacer(1, 16)]
 
-    # --- Adjudication sign-off block -----------------------------------------
     story.append(Paragraph("ADJUDICATION &amp; SIGN-OFF", styles["SectionH"]))
     sign_hdr = ["Role", "Name", "Determination", "Signature", "Date"]
     sign_rows = [[Paragraph(f"<b>{h}</b>", styles["Cell"]) for h in sign_hdr]]
@@ -226,7 +233,8 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
 
 def _render_html(case: dict, audit_rows: list[dict]) -> str:
     level = case["risk_level"]
-    color = _LEVEL_COLOR.get(level, "#334155")
+    color = _LEVEL_COLOR.get(level, "#5b6270")
+    resolution_for = _resolution_lookup(case)
     audit = "".join(
         f"<tr><td>{r['seq']}</td><td>{html.escape(r['action'])}</td>"
         f"<td>{html.escape(r['actor'])}</td><td>{r['recorded_at'][:19]}</td>"
@@ -237,17 +245,20 @@ def _render_html(case: dict, audit_rows: list[dict]) -> str:
     narratives = ""
     for i, m in enumerate(_matches(case), 1):
         missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "—"
-        tier = m.get("source_list_tier")
         code = m.get("source_list_code") or m.get("category", "")
-        tier_cell = f"T{tier} · {html.escape(str(code))}" if tier else html.escape(str(code))
         prog = f" · {html.escape(m['program'])}" if m.get("program") else ""
         match_rows += (
             f"<tr><td>{i}</td><td><b>{html.escape(m['matched_name'])}</b></td>"
-            f"<td>{tier_cell}</td><td>{html.escape(m['source'])}{prog}</td>"
+            f"<td>{html.escape(str(code))}</td><td>{html.escape(m['source'])}{prog}</td>"
             f"<td><span class='pct'>{float(m['score'])*100:.1f}%</span></td><td>{missing}</td></tr>"
         )
         if m.get("narrative"):
             narratives += f"<p class='narr'><b>[{i}] {html.escape(m['matched_name'])}:</b> {html.escape(m['narrative'])}</p>"
+        d = resolution_for(m.get("entity_id"))
+        if d:
+            res_label = _DISPOSITION_LABEL.get(d["disposition"], d["disposition"])
+            narratives += (f"<p class='narr'><b>[{i}] Resolution:</b> {html.escape(res_label)} "
+                          f"— {html.escape(d['justification'])}</p>")
     if not match_rows:
         match_rows = "<tr><td colspan='6'>No matches returned. Subject is Clear.</td></tr>"
 
@@ -256,14 +267,15 @@ def _render_html(case: dict, audit_rows: list[dict]) -> str:
         f"<tr><td>{role}</td><td></td><td></td><td class='sig'></td><td></td></tr>"
         for role in ("Prepared by (Analyst)", "Reviewed by (MLRO)", "Approved by (Compliance Head)")
     )
-    return f"""<!doctype html><html><head><meta charset="utf-8"><title>Kilalanin Report {case['id']}</title>
+    report_title = html.escape(str(case.get("client_case_id") or case["subject_name"]))
+    return f"""<!doctype html><html><head><meta charset="utf-8"><title>Kilalanin Report {report_title}</title>
 <style>
-:root{{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--soft:#f8fafc;--lvl:{color}}}
-*{{box-sizing:border-box}} body{{font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:24px auto;color:var(--ink);padding:0 20px;font-size:13px}}
+:root{{--ink:#0A1128;--muted:#5b6270;--line:#e2e6ee;--soft:#F8F9FA;--lvl:{color}}}
+*{{box-sizing:border-box}} body{{font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:24px auto;color:var(--ink);padding:0 20px;font-size:13px;background:#FFFFFF}}
 .head{{display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--lvl);padding-bottom:12px}}
-.logo{{width:52px;height:52px;border-radius:10px;background:#4f46e5;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}}
+.logo{{width:52px;height:42px;flex:none}}
 .brand{{font-size:16px;font-weight:800;letter-spacing:.3px}} .muted{{color:var(--muted);font-size:12px}}
-.conf{{color:#b91c1c;font-weight:700;font-size:11px}} .cid{{margin-left:auto;text-align:right;font-weight:700;font-size:15px}}
+.conf{{color:#C82333;font-weight:700;font-size:11px}} .cid{{margin-left:auto;text-align:right;font-weight:700;font-size:15px}}
 .banner{{background:var(--lvl);color:#fff;border-radius:10px;padding:12px 16px;margin:16px 0;display:flex;align-items:center;gap:16px}}
 .banner b.lv{{font-size:20px}} .grid2{{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:16px 0}}
 h3{{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:4px;margin:18px 0 8px}}
@@ -276,11 +288,15 @@ th{{background:var(--ink);color:#fff}} tbody tr:nth-child(even){{background:var(
 </style></head>
 <body>
 <div class="head">
-  <div class="logo">KN</div>
+  <svg class="logo" viewBox="0 0 40 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect width="40" height="32" rx="3" fill="#0056B3"/>
+    <polygon points="16,6 4,16 16,26" fill="white"/>
+    <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
+  </svg>
   <div><div class="brand">KILALANIN COMPLIANCE SUITE</div>
     <div class="muted">Sanctions, PEP &amp; Adverse-Media Screening Report</div>
     <div class="conf">CONFIDENTIAL — for authorised compliance use only</div></div>
-  <div class="cid">{html.escape(case.get('client_case_id') or case['id'])}
+  <div class="cid">{html.escape(case.get('client_case_id') or '—')}
     <div class="muted">Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</div></div>
 </div>
 
@@ -290,8 +306,7 @@ th{{background:var(--ink);color:#fff}} tbody tr:nth-child(even){{background:var(
 
 <div class="grid2">
   <div><h3>Case Particulars</h3><table class="kv">
-    <tr><td class="k">Case ID</td><td>{html.escape(case.get('client_case_id') or case['id'])}</td></tr>
-    <tr><td class="k">System Reference</td><td>{case['id']}</td></tr>
+    <tr><td class="k">Case ID</td><td>{html.escape(case.get('client_case_id') or '—')}</td></tr>
     <tr><td class="k">Reference / Report ID</td><td>{html.escape(case.get('inquiry_ref') or '—')}</td></tr>
     <tr><td class="k">Escalation Flagged</td><td>{'Yes' if case.get('escalate') else 'No'}</td></tr>
     <tr><td class="k">Owner / Analyst</td><td>{html.escape(case['owner'])}</td></tr>
@@ -306,7 +321,7 @@ th{{background:var(--ink);color:#fff}} tbody tr:nth-child(even){{background:var(
 </div>
 
 <h3>Match Findings</h3>
-<table><tr><th>#</th><th>Matched Name</th><th>Tier · List Code</th><th>List / Program</th><th>Match</th><th>Missing Markers</th></tr>{match_rows}</table>
+<table><tr><th>#</th><th>Matched Name</th><th>List Code</th><th>List / Program</th><th>Match</th><th>Missing Markers</th></tr>{match_rows}</table>
 {narratives}
 
 <h3>Audit Trail (SHA-256 hash-chained)</h3>
