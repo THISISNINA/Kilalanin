@@ -4,19 +4,22 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from dataclasses import replace
 from typing import Callable
 
 from . import cache, db, demo
 from .ai import compliance_narrative
-from .crypto import decrypt_field, encrypt_field
+from .crypto import DecryptionError, decrypt_field, encrypt_field
 from .matching import (
     Candidate, Subject, assess, clamp_threshold, normalize_level, screen, threshold_for_mode,
 )
 from .matching.fuzzy import normalise
 from .source_links import source_url
 from .taxonomy import TIERS, is_terrorism
+
+log = logging.getLogger("kilalanin.services")
 
 
 def subject_key(full_name: str, date_of_birth: str | None = None) -> str:
@@ -65,17 +68,31 @@ def _cand_snapshot(cand: Candidate | None) -> dict:
     }
 
 
-def _candidate_from_row(row, names: dict) -> Candidate:
+def _decrypt_or_missing(token: str | None, counter: dict[str, int] | None, source: str) -> str | None:
+    """A field that won't decrypt under the active key is a missing identifier, not a reason to
+    drop the whole candidate — the name match (and every other identifier) is still meaningful.
+    `counter` tallies these separately from genuinely malformed rows so the two failure modes
+    aren't conflated in the screening's health reporting."""
+    try:
+        return decrypt_field(token)
+    except DecryptionError:
+        if counter is not None:
+            counter[source] = counter.get(source, 0) + 1
+        return None
+
+
+def _candidate_from_row(row, names: dict, pii_failures: dict[str, int] | None = None) -> Candidate:
+    source = row["source"]
     return Candidate(
         entity_id=row["id"],
         primary_name=row["primary_name"],
         category=row["category"],
-        source=row["source"],
+        source=source,
         names=names.get(row["id"], [row["primary_name"]]),
-        date_of_birth=decrypt_field(row["date_of_birth"]),
+        date_of_birth=_decrypt_or_missing(row["date_of_birth"], pii_failures, source),
         nationality=row["nationality"],
-        passport_no=decrypt_field(row["passport_no"]),
-        national_id=decrypt_field(row["national_id"]),
+        passport_no=_decrypt_or_missing(row["passport_no"], pii_failures, source),
+        national_id=_decrypt_or_missing(row["national_id"], pii_failures, source),
         program=row["program"],
         listing_ref=row["listing_ref"],
         source_list_tier=row["source_list_tier"] if "source_list_tier" in row.keys() else None,
@@ -131,16 +148,25 @@ def run_screening(
         say("⛓️ Loading watchlist records across enabled sources…", 10)
         ent_rows, names = db.load_candidates(None if tiers else modules, tiers=tiers)
         # A malformed row from any one list must never halt the whole screening — skip it and report the degraded source.
+        # A field that merely fails to *decrypt* (stale key, not a bad row) never drops its
+        # candidate — see _decrypt_or_missing — so it's tallied separately in pii_failures and
+        # never reported as an "unavailable source" (the feed is fine; only the identifier is).
         candidates = []
         degraded_sources: dict[str, int] = {}
+        pii_failures: dict[str, int] = {}
         for r in ent_rows:
             try:
-                candidates.append(_candidate_from_row(r, names))
+                candidates.append(_candidate_from_row(r, names, pii_failures))
             except Exception:  # noqa: BLE001
                 src = r["source"] if "source" in r.keys() else "unknown source"
                 degraded_sources[src] = degraded_sources.get(src, 0) + 1
         if degraded_sources:
             say("⚠️ Skipped unreadable records from: " + ", ".join(sorted(degraded_sources)), 12)
+        if pii_failures:
+            log.warning(
+                "Stale-key PII fields (missing identifier, candidate still matched) in: %s",
+                ", ".join(f"{src} ({n})" for src, n in sorted(pii_failures.items())),
+            )
         degraded_names = set(degraded_sources)
 
         # Tier 3 (terrorism) also draws in sanctions records under a terrorism program.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import sqlite3
@@ -12,6 +13,7 @@ from contextlib import contextmanager
 
 from . import cache, config, demo, invalidation
 from .audit import GENESIS_HASH, build_entry
+from .crypto import DecryptionError, decrypt_field, encrypt_field, recover_legacy_field
 
 _INIT_LOCK = threading.Lock()
 # Process-local perf optimization only; correctness comes from BEGIN IMMEDIATE in append_audit(), not this lock.
@@ -263,6 +265,48 @@ def _migrate_premature_closures(conn) -> None:
         )
 
 
+def _migrate_reencrypt_stale_pii(conn) -> None:
+    """Re-encrypt entity PII fields (date_of_birth/passport_no/national_id) that were encrypted
+    under the dev-fallback key before this environment had a real KILALA_DATA_KEY set.
+
+    Before this fix, upsert_entity() never refreshed these columns on a re-sync (ON CONFLICT
+    DO UPDATE omitted them), so a record ingested once under the fallback key stayed
+    permanently undecryptable to a server started with a real key — and the screening path
+    used to treat that as a reason to drop the whole candidate from matching (see
+    services._candidate_from_row / DecryptionError). This repairs existing rows in place;
+    upsert_entity now keeps them current on every future sync.
+    """
+    rows = conn.execute(
+        "SELECT id, date_of_birth, passport_no, national_id FROM entities "
+        "WHERE date_of_birth IS NOT NULL OR passport_no IS NOT NULL OR national_id IS NOT NULL"
+    ).fetchall()
+    fixed = 0
+    for r in rows:
+        patch = {}
+        for col in ("date_of_birth", "passport_no", "national_id"):
+            token = r[col]
+            if token is None:
+                continue
+            try:
+                decrypt_field(token)  # already readable under the active key — leave it alone
+            except DecryptionError:
+                plaintext = recover_legacy_field(token)
+                if plaintext is not None:
+                    patch[col] = encrypt_field(plaintext)
+        if patch:
+            set_clause = ", ".join(f"{col}=?" for col in patch)
+            conn.execute(
+                f"UPDATE entities SET {set_clause} WHERE id=?",
+                (*patch.values(), r["id"]),
+            )
+            fixed += 1
+    if fixed:
+        logging.getLogger("kilalanin.db").warning(
+            "Re-encrypted stale-key PII on %d entities (were undecryptable under the active "
+            "KILALA_DATA_KEY, recovered via the dev-fallback key).", fixed,
+        )
+
+
 def _migrate_monitoring_tenancy(conn) -> None:
     """Add company_id to monitoring so schedules are tenant-scoped like every other resource —
     previously only a free-text 'owner' display name was stored, which any authenticated user of
@@ -387,6 +431,7 @@ def init_db() -> None:
         _migrate_tenancy(conn)
         _migrate_critical_deprecation(conn)
         _migrate_premature_closures(conn)
+        _migrate_reencrypt_stale_pii(conn)
         _migrate_monitoring_tenancy(conn)
         _migrate_counters_composite_key(conn)
         _migrate_case_id_counter(conn)
@@ -455,9 +500,11 @@ def upsert_entity(entity: dict, names: list[dict]) -> None:
                        :date_of_birth,:nationality,:passport_no,:national_id,:remarks,
                        :record_hash,:source_updated_at,:source_list_tier,:source_list_code)
                ON CONFLICT(id) DO UPDATE SET
-                 category=excluded.category, source=excluded.source,
+                 category=excluded.category, entity_type=excluded.entity_type, source=excluded.source,
                  primary_name=excluded.primary_name, program=excluded.program,
                  listing_ref=excluded.listing_ref, remarks=excluded.remarks,
+                 date_of_birth=excluded.date_of_birth, nationality=excluded.nationality,
+                 passport_no=excluded.passport_no, national_id=excluded.national_id,
                  record_hash=excluded.record_hash,
                  source_list_tier=excluded.source_list_tier,
                  source_list_code=excluded.source_list_code,
@@ -622,7 +669,6 @@ def insert_screening(screening: dict, matches: list[dict]) -> None:
 
 def get_screening(case_id: str) -> dict | None:
     # Join back to the watchlist entity so the case view can show why the name matched (DOB/passport/nationality).
-    from .crypto import decrypt_field
     from .source_links import source_url
     from .taxonomy import TIERS
 
