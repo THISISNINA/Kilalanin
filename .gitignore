@@ -1,6 +1,6 @@
 # ── Secrets & local configuration ──────────────────────────────────────────
 # Real environment files must NEVER be committed. The template that documents
-# every variable (with no real values) is backend/.env.example — keep that.
+# every variable (with no real values) is backend/.env.example - keep that.
 .env
 .env.*
 !.env.example
@@ -39,3 +39,4 @@ Thumbs.db
 *.log
 .idea/
 .vscode/
+run_demo.sh

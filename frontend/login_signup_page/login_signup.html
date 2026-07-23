@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kilalanin – Log in / Sign up</title>
+  <title>Kilalanin | Log in</title>
   <link rel="stylesheet" href="login_signup.css?v=20260719d" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,34 +31,28 @@
       <div class="auth-panel__content">
         <p class="auth-panel__eyebrow">Personal project</p>
         <h2 class="auth-panel__headline">AML &amp; KYC screening,<br /><span>built for one desk.</span></h2>
-        <p class="auth-panel__desc">Watchlist, sanctions, and adverse-media screening that runs locally — no cloud dependency, nothing leaves this machine.</p>
+        <p class="auth-panel__desc">Watchlist, sanctions, and adverse-media screening that runs locally: no cloud dependency, nothing leaves this machine.</p>
       </div>
     </aside>
 
     <section class="auth-card" aria-label="Authentication">
 
-      <div class="auth-tabs" role="tablist">
-        <button class="auth-tabs__btn auth-tabs__btn--active" id="tab-login" role="tab" aria-selected="true" aria-controls="panel-login">Log in</button>
-        <button class="auth-tabs__btn" id="tab-signup" role="tab" aria-selected="false" aria-controls="panel-signup">Sign up</button>
-        <span class="auth-tabs__indicator" aria-hidden="true"></span>
-      </div>
-
-      <div id="panel-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login">
+      <div id="panel-login" class="auth-form">
         <h1 class="auth-form__title">Welcome back</h1>
         <p class="auth-form__subtitle">Log in to your Kilalanin account.</p>
 
         <!-- Public-demo credentials. Hidden unless the backend reports demo
              mode; the values are fetched at runtime from the server's
-             environment — nothing is hardcoded in this repository. -->
+             environment: nothing is hardcoded in this repository. -->
         <aside class="demo-banner" id="demo-banner" hidden aria-label="Demo credentials">
           <div class="demo-banner__head">
             <span class="demo-banner__badge">Public demo</span>
             <span class="demo-banner__hint">shared account · private session</span>
           </div>
-          <p class="demo-banner__note demo-banner__note--lead">Since this is a demo, an account is provided for you below — already filled in, just hit Log in.</p>
+          <p class="demo-banner__note demo-banner__note--lead">This is a demo account. The fields below are already filled in: just hit Log in, or copy the values to use them elsewhere.</p>
           <dl class="demo-banner__creds">
-            <div class="demo-banner__row"><dt>Email</dt><dd id="demo-email">—</dd></div>
-            <div class="demo-banner__row"><dt>Password</dt><dd id="demo-password">—</dd></div>
+            <div class="demo-banner__row"><dt>Email</dt><dd id="demo-email">-</dd><button type="button" class="demo-banner__copy" data-copy="demo-email" aria-label="Copy email">Copy</button></div>
+            <div class="demo-banner__row"><dt>Password</dt><dd id="demo-password">-</dd><button type="button" class="demo-banner__copy" data-copy="demo-password" aria-label="Copy password">Copy</button></div>
           </dl>
           <button type="button" class="demo-banner__fill" id="demo-fill">Use demo credentials</button>
           <p class="demo-banner__note">Your session is isolated from other visitors: up to
@@ -93,84 +87,6 @@
 
           <button type="submit" class="btn btn--primary btn--full">Log in</button>
         </form>
-
-        <p class="auth-form__switch">
-          Don't have an account? <button type="button" class="link-btn" data-switch="signup">Sign up</button>
-        </p>
-        <p class="auth-form__switch auth-form__switch--muted">
-          New business? <button type="button" class="link-btn" id="open-request">Request company access</button>
-        </p>
-      </div>
-
-      <div id="panel-signup" class="auth-form auth-form--hidden" role="tabpanel" aria-labelledby="tab-signup">
-        <h1 class="auth-form__title">Create your account</h1>
-        <p class="auth-form__subtitle">Set up your workspace to start screening.</p>
-
-        <form id="signup-form" novalidate>
-          <div class="field-row">
-            <div class="field">
-              <label class="field__label" for="signup-first">First name</label>
-              <input class="field__input" type="text" id="signup-first" name="first_name" autocomplete="given-name" placeholder="Jane" required />
-              <span class="field__error" id="signup-first-err" aria-live="polite"></span>
-            </div>
-            <div class="field">
-              <label class="field__label" for="signup-last">Last name</label>
-              <input class="field__input" type="text" id="signup-last" name="last_name" autocomplete="family-name" placeholder="Doe" required />
-              <span class="field__error" id="signup-last-err" aria-live="polite"></span>
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="field__label" for="signup-email">Work email</label>
-            <input class="field__input" type="email" id="signup-email" name="email" autocomplete="email" placeholder="you@company.com" required />
-            <span class="field__error" id="signup-email-err" aria-live="polite"></span>
-          </div>
-
-          <div class="field">
-            <label class="field__label" for="signup-company">Company name</label>
-            <input class="field__input" type="text" id="signup-company" name="company" autocomplete="organization" placeholder="Acme Corp" required />
-            <span class="field__error" id="signup-company-err" aria-live="polite"></span>
-          </div>
-
-          <div class="field">
-            <label class="field__label" for="signup-code">
-              Company join code
-              <span class="field__label-hint">optional</span>
-            </label>
-            <input class="field__input" type="text" id="signup-code" name="company_code" autocomplete="off" placeholder="e.g. ACME-7K2Q" />
-            <span class="field__help" id="signup-code-help">Have a code from your admin? Enter it to join your team. Leave blank to create a new company workspace (you'll become its administrator).</span>
-            <span class="field__error" id="signup-code-err" aria-live="polite"></span>
-          </div>
-
-          <div class="field">
-            <label class="field__label" for="signup-password">Password</label>
-            <div class="field__input-wrap">
-              <input class="field__input" type="password" id="signup-password" name="password" autocomplete="new-password" placeholder="Min. 8 characters" required minlength="8" />
-              <button type="button" class="field__eye" aria-label="Show password" data-target="signup-password">
-                <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 10s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
-              </button>
-            </div>
-            <div class="password-strength" id="strength-bar" aria-label="Password strength">
-              <span></span><span></span><span></span><span></span>
-            </div>
-            <span class="field__error" id="signup-password-err" aria-live="polite"></span>
-          </div>
-
-          <div class="field field--checkbox">
-            <label class="checkbox">
-              <input type="checkbox" id="signup-terms" name="terms" required />
-              <span class="checkbox__box"></span>
-              <span class="checkbox__label">I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></span>
-            </label>
-            <span class="field__error" id="signup-terms-err" aria-live="polite"></span>
-          </div>
-
-          <button type="submit" class="btn btn--primary btn--full">Create account</button>
-        </form>
-
-        <p class="auth-form__switch">
-          Already have an account? <button type="button" class="link-btn" data-switch="login">Log in</button>
-        </p>
       </div>
 
     </section>
@@ -194,49 +110,6 @@
         <div class="pending-lock__actions">
           <button type="button" class="btn btn--primary" id="pending-recheck">Check status now</button>
           <button type="button" class="btn btn--ghost" id="pending-signout">Sign out</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ REQUEST COMPANY ACCESS ============ -->
-    <section class="overlay-lock" id="request-screen" aria-hidden="true">
-      <div class="overlay-lock__card">
-        <div id="request-form-wrap">
-          <h1 class="overlay-lock__title">Request company access</h1>
-          <p class="overlay-lock__sub">Tell us about your business. A platform administrator will review your request and provision your workspace.</p>
-          <form id="request-form" novalidate>
-            <div class="field">
-              <label class="field__label" for="req-name">Company name</label>
-              <input class="field__input" type="text" id="req-name" placeholder="Acme Corp" required />
-              <span class="field__error" id="req-name-err" aria-live="polite"></span>
-            </div>
-            <div class="field">
-              <label class="field__label" for="req-email">Contact email</label>
-              <input class="field__input" type="email" id="req-email" placeholder="you@company.com" required />
-              <span class="field__error" id="req-email-err" aria-live="polite"></span>
-            </div>
-            <div class="field">
-              <label class="field__label" for="req-code">Preferred company ID / code <span class="field__label-hint">optional</span></label>
-              <input class="field__input" type="text" id="req-code" placeholder="e.g. ACME" />
-              <span class="field__error" id="req-code-err" aria-live="polite"></span>
-            </div>
-            <div class="field">
-              <label class="field__label" for="req-note">Anything we should know? <span class="field__label-hint">optional</span></label>
-              <input class="field__input" type="text" id="req-note" placeholder="Use case, team size…" />
-            </div>
-            <div class="overlay-lock__actions">
-              <button type="submit" class="btn btn--primary btn--full">Submit request</button>
-              <button type="button" class="btn btn--ghost btn--full" id="request-cancel">Back to log in</button>
-            </div>
-          </form>
-        </div>
-        <div id="request-done" hidden>
-          <div class="overlay-lock__check" aria-hidden="true">✓</div>
-          <h1 class="overlay-lock__title">Request received</h1>
-          <p class="overlay-lock__sub">Your request is <strong>pending review</strong>. Once a platform administrator approves it, the designated Company Admin will receive an activation link by email.</p>
-          <div class="overlay-lock__actions">
-            <button type="button" class="btn btn--primary btn--full" id="request-back">Back to log in</button>
-          </div>
         </div>
       </div>
     </section>

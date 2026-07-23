@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kilalanin — Global Screening, Localized Trust</title>
+  <title>Kilalanin | AML/KYC Screening Tool</title>
   <link rel="stylesheet" href="landing_page.css">
-  <script src="../shared/api-client.js?v=20260719d"></script>
+  <script src="../shared/api-client.js?v=20260722a"></script>
   <script src="../shared/auth-guard.js?v=1" data-mode="public"></script>
 </head>
 <body>
@@ -13,22 +13,21 @@
   <nav>
     <a href="#" class="logo" aria-label="Kilalanin home">
       <svg class="logo-icon" viewBox="0 0 40 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="40" height="32" rx="3" fill="#2F80ED"/>
-        <polygon points="16,6 4,16 16,26" fill="white"/>
-        <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="white"/>
+        <rect width="40" height="32" rx="1" fill="#3E5C82"/>
+        <polygon points="16,6 4,16 16,26" fill="#EDEFF2"/>
+        <path d="M20 7 L20 25 L23 25 L23 13 L31 25 L34 25 L34 7 L31 7 L31 19 L23 7 Z" fill="#EDEFF2"/>
       </svg>
       KILALANIN
     </a>
 
     <ul class="nav-links" role="list">
-      <li><a href="#">Product</a></li>
-      <li><a href="#">About</a></li>
-      <li><a href="#">Docs</a></li>
+      <li><a href="#coverage">Coverage</a></li>
+      <li><a href="#demo-access">Demo access</a></li>
     </ul>
 
     <div class="nav-actions">
-      <button class="btn-outline">Log in</button>
-      <button class="btn-primary">Get started free</button>
+      <button class="btn-outline" id="nav-login">Log in</button>
+      <button class="btn-primary" id="nav-cta">Get started</button>
     </div>
 
     <button class="hamburger" id="hamburger" aria-label="Toggle menu" aria-expanded="false">
@@ -37,41 +36,118 @@
   </nav>
 
   <div class="mobile-menu" id="mobileMenu" role="navigation">
-    <a href="#">Product</a>
-    <a href="#">About</a>
-    <a href="#">Docs</a>
+    <a href="#coverage">Coverage</a>
+    <a href="#demo-access">Demo access</a>
     <div class="mobile-actions">
-      <button class="btn-outline">Log in</button>
-      <button class="btn-primary">Get started free</button>
+      <button class="btn-outline" id="mobile-login">Log in</button>
+      <button class="btn-primary" id="mobile-cta">Get started</button>
     </div>
   </div>
 
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-left">
-      <span class="eyebrow fade-up">Compliance Intelligence</span>
+      <span class="eyebrow fade-up">[ AML / KYC &middot; SANCTIONS SCREENING ]</span>
       <h1 class="hero-headline fade-up" id="hero-title" style="transition-delay:0.08s">
-        Global Screening,<br>
-        <span class="accent">Localized Trust.</span>
+        Sanctions and watchlist screening.
       </h1>
       <p class="hero-sub fade-up" style="transition-delay:0.16s">
-        Spot the risk. Seal the deal. Kilalanin turns global intelligence into instant compliance. Screen against 300+ watchlists with zero friction.
+        Screen individuals and companies against OFAC, UN Security Council, EU Consolidated,
+        UK OFSI, and other national sanctions and watchlist sources. Token-aware fuzzy matching
+        catches misspellings, transliterations, and reordered names. Every hit resolves to a
+        Low, Medium, or High risk score, and every adjudication is written to a hash-chained,
+        tamper-evident audit log.
       </p>
-      <button class="hero-cta fade-up" style="transition-delay:0.24s">
-        Start screening for free
+      <button class="hero-cta fade-up" id="hero-cta" style="transition-delay:0.24s">
+        Get started
       </button>
     </div>
 
     <div class="hero-right" aria-hidden="true">
-      <canvas class="wave-canvas" id="waveCanvas"></canvas>
+      <div class="mock-panel">
+        <div class="mock-panel__head">
+          <span class="mock-panel__title">SCREENING RESULT &middot; CASE-000482</span>
+          <span class="mock-panel__tag">Sample output</span>
+        </div>
+        <table class="mock-table">
+          <thead>
+            <tr><th>Name variation</th><th>Source</th><th>Ref</th><th>Match</th><th>Risk</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>J. <span class="mock-redacted">██████ ████</span></td>
+              <td>OFAC SDN</td>
+              <td>35187</td>
+              <td>97%</td>
+              <td><span class="mock-tag mock-tag--high">High</span></td>
+            </tr>
+            <tr>
+              <td><span class="mock-redacted">██████ ████</span>, J.</td>
+              <td>UK OFSI</td>
+              <td>51042</td>
+              <td>68%</td>
+              <td><span class="mock-tag mock-tag--medium">Medium</span></td>
+            </tr>
+            <tr>
+              <td>J. R. <span class="mock-redacted">██████</span></td>
+              <td>PEP list</td>
+              <td>-</td>
+              <td>-</td>
+              <td><span class="mock-tag mock-tag--low">Low</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="mock-panel__foot">Token-aware fuzzy matching &middot; surnames redacted for this sample</div>
+      </div>
     </div>
   </section>
 
-  <div class="stats-bar">
-    <div class="stat-item fade-up">
-      <div class="stat-label">300+ live watchlists</div>
-      <div class="stat-desc">OFAC, UN, EU, FBI, PEP databases and more. Updated daily and synced in real time.</div>
+  <section class="demo-access" id="demo-access" hidden>
+    <div class="demo-access__card">
+      <div class="demo-access__head">
+        <span class="demo-access__badge">Public demo</span>
+        <span class="demo-access__hint">Shared account &middot; isolated session per visitor</span>
+      </div>
+      <p class="demo-access__lead">This deployment runs in public demo mode. Log in with the credentials below to run a screening yourself. No signup required.</p>
+      <dl class="demo-access__creds">
+        <div class="demo-access__row">
+          <dt>Email</dt>
+          <dd><span id="demo-email">-</span><button type="button" class="demo-access__copy" data-copy="demo-email" aria-label="Copy email">Copy</button></dd>
+        </div>
+        <div class="demo-access__row">
+          <dt>Password</dt>
+          <dd><span id="demo-password">-</span><button type="button" class="demo-access__copy" data-copy="demo-password" aria-label="Copy password">Copy</button></dd>
+        </div>
+      </dl>
+      <button type="button" class="demo-access__go" id="demo-access-go">Log in with demo account</button>
+      <p class="demo-access__note">Each session is isolated in memory. Up to <span id="demo-limit">3</span> screenings per session. Everything resets on logout.</p>
     </div>
-  </div>
+  </section>
+
+  <section class="features" id="coverage">
+    <h2 class="features__title">Screening coverage</h2>
+    <div class="features__grid">
+      <div class="feature-card fade-up">
+        <span class="feature-card__index">01</span>
+        <span class="feature-card__label">Sanctions &amp; watchlists</span>
+        <p class="feature-card__desc">OFAC SDN and Consolidated, UN Security Council, EU Consolidated, UK OFSI, and other national sanctions and watchlist sources.</p>
+      </div>
+      <div class="feature-card fade-up" style="transition-delay:0.06s">
+        <span class="feature-card__index">02</span>
+        <span class="feature-card__label">Fuzzy name matching</span>
+        <p class="feature-card__desc">Token-aware matching in Exact or Fuzzy mode. Tolerant of misspellings, transliterations, and reordered names.</p>
+      </div>
+      <div class="feature-card fade-up" style="transition-delay:0.12s">
+        <span class="feature-card__index">03</span>
+        <span class="feature-card__label">Risk scoring</span>
+        <p class="feature-card__desc">Every hit resolves to Low, Medium, or High based on match confidence and source severity. No hits and no open matches means Clear.</p>
+      </div>
+      <div class="feature-card fade-up" style="transition-delay:0.18s">
+        <span class="feature-card__index">04</span>
+        <span class="feature-card__label">Audit logging</span>
+        <p class="feature-card__desc">Every hit adjudication is written to a hash-chained audit ledger. Altering a past entry breaks every hash that follows it.</p>
+      </div>
+    </div>
+  </section>
 
   <script src="landing_page.js"></script>
 </body>

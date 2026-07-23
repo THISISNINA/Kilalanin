@@ -119,42 +119,7 @@ button { cursor: pointer; font-family: inherit; }
   background: var(--white);
 }
 
-.auth-tabs {
-  position: relative;
-  display: inline-flex;
-  background: var(--grey-50);
-  border: 1px solid var(--grey-300);
-  border-radius: var(--radius-sm);
-  padding: 3px;
-  margin-bottom: 2.5rem;
-  align-self: flex-start;
-}
-
-.auth-tabs__btn {
-  position: relative; z-index: 1;
-  background: none; border: none;
-  padding: .45rem 1.4rem;
-  font-size: .9rem; font-weight: 600;
-  color: var(--grey-500);
-  border-radius: calc(var(--radius-sm) - 2px);
-  transition: color var(--transition);
-  white-space: nowrap;
-}
-.auth-tabs__btn--active { color: var(--navy); }
-
-.auth-tabs__indicator {
-  position: absolute;
-  top: 3px; left: 3px;
-  height: calc(100% - 6px);
-  background: var(--white);
-  border-radius: calc(var(--radius-sm) - 2px);
-  box-shadow: 0 1px 4px rgba(0,0,0,.35);
-  transition: transform .22s cubic-bezier(.4,0,.2,1), width .22s cubic-bezier(.4,0,.2,1);
-  pointer-events: none;
-}
-
 .auth-form { max-width: 420px; width: 100%; }
-.auth-form--hidden { display: none; }
 
 .auth-form__title {
   font-size: 1.6rem; font-weight: 700;
@@ -165,10 +130,6 @@ button { cursor: pointer; font-family: inherit; }
 }
 
 .field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1.1rem; }
-
-.field-row {
-  display: grid; grid-template-columns: 1fr 1fr; gap: .85rem;
-}
 
 .field__label {
   display: block;
@@ -209,19 +170,6 @@ button { cursor: pointer; font-family: inherit; }
 .field__error {
   font-size: .78rem; color: var(--error); min-height: 1rem;
 }
-
-.password-strength {
-  display: flex; gap: .3rem; margin-top: .3rem;
-}
-.password-strength span {
-  flex: 1; height: 3px; border-radius: 99px;
-  background: var(--grey-100);
-  transition: background .3s ease;
-}
-.password-strength.strength-1 span:nth-child(1) { background: var(--error); }
-.password-strength.strength-2 span:nth-child(-n+2) { background: #FFC107; }
-.password-strength.strength-3 span:nth-child(-n+3) { background: #2ECC71; }
-.password-strength.strength-4 span { background: var(--success); }
 
 .field--checkbox { margin-bottom: 1.4rem; }
 .checkbox { display: flex; align-items: flex-start; gap: .6rem; cursor: pointer; }
@@ -272,15 +220,6 @@ button { cursor: pointer; font-family: inherit; }
 
 .btn--full { width: 100%; }
 
-.auth-form__switch {
-  margin-top: 1.5rem; text-align: center;
-  font-size: .85rem; color: var(--grey-500);
-}
-.link-btn {
-  background: none; border: none; padding: 0;
-  color: var(--purple); font-size: inherit; font-weight: 600;
-}
-.link-btn:hover { text-decoration: underline; }
 
 .toast {
   position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(120%);
@@ -305,7 +244,6 @@ button { cursor: pointer; font-family: inherit; }
     min-height: auto;
   }
   .auth-card { padding: 2.5rem 2rem; align-items: center; }
-  .auth-tabs { align-self: center; }
   .auth-form { max-width: 480px; }
 }
 
@@ -316,10 +254,6 @@ button { cursor: pointer; font-family: inherit; }
   .auth-panel__headline { font-size: 1.6rem; }
 
   .auth-card { padding: 2rem 1.25rem; }
-
-  .field-row { grid-template-columns: 1fr; }
-
-  .auth-tabs__btn { padding: .4rem 1rem; font-size: .82rem; }
 }
 
 @media (max-width: 360px) {
@@ -330,25 +264,6 @@ button { cursor: pointer; font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; }
 }
-.field__label-hint {
-  font-weight: 500;
-  font-size: 11px;
-  color: var(--grey-500);
-  background: var(--grey-100);
-  padding: 1px 7px;
-  border-radius: 999px;
-  margin-left: 6px;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-}
-.field__help {
-  display: block;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--grey-500);
-  margin-top: 6px;
-}
-
 /* When a pending session takes over, dim the auth card behind the lock. */
 .auth-shell.is-locked > .auth-panel,
 .auth-shell.is-locked > .auth-card { display: none; }
@@ -484,8 +399,6 @@ button { cursor: pointer; font-family: inherit; }
   background: rgba(46,204,113,.15);
   border-radius: 50%;
 }
-.auth-form__switch--muted { color: var(--grey-500); }
-
 /* Demo credentials card: shown only when the backend reports demo mode; values arrive at runtime from the server env, never hardcoded. */
 .demo-banner {
   margin-bottom: 22px;
@@ -519,12 +432,25 @@ button { cursor: pointer; font-family: inherit; }
   color: var(--grey-500);
 }
 .demo-banner__row dd {
+  flex: 1;
   margin: 0;
   font-size: .85rem; font-weight: 600;
   color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   word-break: break-all;
 }
+.demo-banner__copy {
+  flex-shrink: 0;
+  padding: .2rem .55rem;
+  font-size: .7rem; font-weight: 700;
+  color: var(--purple);
+  background: transparent;
+  border: 1px solid var(--purple);
+  border-radius: 6px;
+  transition: background var(--transition), color var(--transition);
+}
+.demo-banner__copy:hover { background: var(--purple); color: var(--white); }
+.demo-banner__copy.copied { color: var(--success); border-color: var(--success); }
 .demo-banner__fill {
   width: 100%;
   padding: 8px 12px;

@@ -1,4 +1,4 @@
-# Kilalanin screening API — FastAPI entrypoint. Backend holds all screening/matching/AI logic; the frontend is a thin client.
+# Kilalanin screening API - FastAPI entrypoint. Backend holds all screening/matching/AI logic; the frontend is a thin client.
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ log = logging.getLogger("kilalanin")
 
 
 async def lifespan(app: FastAPI):  # noqa: ANN201
-    # secrets policy first, before touching the database — raises in production so a bad boot never serves a request
+    # secrets policy first, before touching the database - raises in production so a bad boot never serves a request
     for finding in config.assert_secure_config():
         log.warning("INSECURE CONFIG: %s", finding)
     log.info("Environment: %s", config.ENV)
@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
     if db.entity_count()["total"] == 0:
         if config.BOOTSTRAP_ON_EMPTY:
             from .ingestion.bootstrap import run as bootstrap_run
-            log.info("Empty cache — bootstrapping from live sources…")
+            log.info("Empty cache - bootstrapping from live sources…")
             bootstrap_run()
         else:
             from .seed import run as seed_run
@@ -48,13 +48,13 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
         await scheduler.start(app)
         log.info("Live ingestion scheduler started (interval=%s min)", config.INGESTION_INTERVAL_MINUTES)
     else:
-        log.info("Live ingestion disabled — serving from seed/local store")
+        log.info("Live ingestion disabled - serving from seed/local store")
     ai = engine_status()
     if ai["local_up"]:
-        log.info("AI engine: local Ollama reachable at %s — active model '%s'",
+        log.info("AI engine: local Ollama reachable at %s - active model '%s'",
                  config.OLLAMA_BASE_URL, config.OLLAMA_MODEL)
     else:
-        log.info("AI engine: Ollama not reachable at %s — using '%s' fallback "
+        log.info("AI engine: Ollama not reachable at %s - using '%s' fallback "
                  "(narratives via Local Rules Engine)",
                  config.OLLAMA_BASE_URL, ai["engine"])
 
@@ -76,7 +76,7 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
                      config.DEMO_SESSION_TTL, config.DEMO_MAX_SESSIONS)
         else:
             log.warning("PUBLIC DEMO MODE requested but DEMO_EMAIL/DEMO_PASSWORD are "
-                        "not both set — the demo login is DISABLED (fails closed)")
+                        "not both set - the demo login is DISABLED (fails closed)")
 
     log.info("Task queue: %s | AI max concurrency: %d", jobs.queue_stats(),
              config.AI_MAX_CONCURRENCY)
@@ -149,8 +149,7 @@ async def _demo_gone_handler(request, exc):
     )
 
 
-# Baseline hardening headers FastAPI doesn't set on its own — clickjacking/MIME-sniffing
-# protection for the bundled SPA, plus HSTS once we know the deployment is behind TLS.
+# Baseline hardening headers FastAPI doesn't set on its own - clickjacking/MIME-sniffing protection for the bundled SPA, plus HSTS once we know the deployment is behind TLS.
 @app.middleware("http")
 async def _security_headers(request, call_next):
     response = await call_next(request)
@@ -195,7 +194,7 @@ _SERVE_UI = config.FRONTEND_DIR.is_dir()
 @app.get("/", tags=["system"])
 def root():
     if _SERVE_UI:
-        return RedirectResponse("/login_signup_page/login_signup.html")
+        return RedirectResponse("/landing_page/landing_page.html")
     return {"service": "Kilalanin Screening API", "docs": "/docs", "health": "/health"}
 
 
