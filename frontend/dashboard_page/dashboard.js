@@ -765,7 +765,6 @@
         <button type="button" class="mrow-toggle" data-expand aria-label="Toggle details">
           <svg viewBox="0 0 20 20" fill="none"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button type="button" class="btn btn-sm btn-ok mrow-close" data-close-one>Close</button>
         ${detail ? `<div class="mrow-detail" hidden>${detail}</div>` : ""}
       </div>`;
   }
@@ -796,8 +795,8 @@
         <div class="matches-toolbar">
           <span class="matches-title">${matches.length} potential match${matches.length === 1 ? "" : "es"}</span>
           <div class="matches-tools">
-            <button class="btn btn-sm" data-close-selected disabled>Close Selected</button>
-            <button class="btn btn-sm btn-ok" data-close-all>Close All Matches</button>
+            <button class="btn btn-sm" data-select-all>Select All</button>
+            <button class="btn btn-sm btn-primary" data-disp-open>Record Disposition</button>
           </div>
         </div>
         ${matchGroup("Direct Name Matches", "Exact / high-confidence", direct, true)}
@@ -948,7 +947,6 @@
           ${r.closed ? `<div class="gs-resolution gs-resolution-${escapeHtml(String(r.disposition || "").toLowerCase().replace(/_/g, "-"))}">${escapeHtml(GOOGLE_STATUS_LABEL[r.disposition] || r.disposition || "")}</div>
             <div class="gs-reason">${escapeHtml(r.justification || "")}</div>` : ""}
         </div>
-        ${r.closed ? "" : `<button type="button" class="btn btn-sm btn-ok gs-close" data-gs-close-one="${i}">Close</button>`}
       </div>`).join("");
     panel.innerHTML = `
       <div class="gs-head">
@@ -956,19 +954,29 @@
         <span class="gs-src ${live ? "live" : "mock"}">${live ? "Live · Google News" : "Offline sample data"}</span>
       </div>
       <div class="gs-toolbar">
+        <button class="btn btn-sm" data-gs-select-all>Select All</button>
         <button class="btn btn-sm" data-gs-close-selected disabled>Close Selected</button>
         <button class="btn btn-sm btn-ok" data-gs-close-all>Close All</button>
       </div>
       <div class="gs-list">${rows || '<div class="panel-empty">No open-source results found.</div>'}</div>`;
+    const selAllBtn = $("[data-gs-select-all]", panel);
     const syncSel = () => {
       const n = $$("[data-gs-check]:checked", panel).length;
       const selBtn = $("[data-gs-close-selected]", panel);
       if (selBtn) { selBtn.disabled = n === 0; selBtn.textContent = n ? `Close Selected (${n})` : "Close Selected"; }
+      if (selAllBtn) {
+        const boxes = $$("[data-gs-check]:not(:disabled)", panel);
+        const allChecked = boxes.length > 0 && boxes.every((cb) => cb.checked);
+        selAllBtn.textContent = allChecked ? "Deselect All" : "Select All";
+      }
     };
     $$("[data-gs-check]", panel).forEach((cb) => cb.addEventListener("change", syncSel));
-    $$("[data-gs-close-one]", panel).forEach((btn) =>
-      btn.addEventListener("click", () => closeGoogleResults([btn.closest(".gs-row")]))
-    );
+    if (selAllBtn) selAllBtn.addEventListener("click", () => {
+      const boxes = $$("[data-gs-check]:not(:disabled)", panel);
+      const allChecked = boxes.length > 0 && boxes.every((cb) => cb.checked);
+      boxes.forEach((cb) => { cb.checked = !allChecked; });
+      syncSel();
+    });
     const selBtn = $("[data-gs-close-selected]", panel);
     if (selBtn) selBtn.addEventListener("click", () => {
       const rows = $$(".gs-row", panel).filter((row) => $("[data-gs-check]", row).checked);
@@ -1111,8 +1119,8 @@
     }
   }
 
-  /* Accordion + row expand + bulk/individual "Close as False Positive". */
-  function wireMatchPanel(el, result) {
+  /* Accordion + row expand + select-all (visual selection; closing is a case-level Record Disposition). */
+  function wireMatchPanel(el) {
     $$("[data-acc]", el).forEach((head) =>
       head.addEventListener("click", () => head.closest(".mgroup").classList.toggle("open")));
     $$(".mrow [data-expand]", el).forEach((t) =>
@@ -1121,63 +1129,13 @@
         const d = $(".mrow-detail", row);
         if (d) { d.hidden = !d.hidden; row.classList.toggle("expanded", !d.hidden); }
       }));
-    const selBtn = $("[data-close-selected]", el);
-    const syncSel = () => {
-      const n = $$(".mrow-check input:checked", el).length;
-      if (selBtn) { selBtn.disabled = n === 0; selBtn.textContent = n ? `Close Selected (${n})` : "Close Selected"; }
-    };
-    $$(".mrow-check input", el).forEach((cb) => cb.addEventListener("change", syncSel));
-    $$("[data-close-one]", el).forEach((btn) =>
-      btn.addEventListener("click", () => {
-        const row = btn.closest(".mrow");
-        closeMatches(result, [row.dataset.entity].filter(Boolean), [row]);
-      }));
-    if (selBtn) selBtn.addEventListener("click", () => {
-      const rows = $$(".mrow", el).filter((r) => $(".mrow-check input", r).checked);
-      closeMatches(result, rows.map((r) => r.dataset.entity).filter(Boolean), rows);
+    const selAllBtn = $("[data-select-all]", el);
+    if (selAllBtn) selAllBtn.addEventListener("click", () => {
+      const boxes = $$(".mrow:not(.closed) .mrow-check input", el);
+      const allChecked = boxes.length > 0 && boxes.every((cb) => cb.checked);
+      boxes.forEach((cb) => { cb.checked = !allChecked; });
+      selAllBtn.textContent = allChecked ? "Select All" : "Deselect All";
     });
-    const allBtn = $("[data-close-all]", el);
-    if (allBtn) allBtn.addEventListener("click", () =>
-      closeMatches(result, "all", $$(".mrow", el)));
-  }
-
-  /* Bulk-adjudicate matches as False Positives (single or all). */
-  async function closeMatches(result, entityIds, rows) {
-    const all = entityIds === "all";
-    const justification = await openModal({
-      title: all ? "Close all matches as False Positive" : `Close ${rows.length} match${rows.length === 1 ? "" : "es"} as False Positive`,
-      body: "Record a mandatory justification. This is written to the tamper-evident audit ledger and the case is dispositioned as a false positive.",
-      confirmText: all ? "Close All Matches" : "Close Match",
-      input: { placeholder: "Justification (required)…", minLength: 3,
-               error: "A justification is required to close matches." },
-    });
-    if (!justification) return;
-    try {
-      // server derives case status from the FULL hit collection (§4); a hit-level close never widens into the case-level bulk branch
-      let last = null;
-      if (all) {
-        last = await API.setDisposition(result.case_id, "FALSE_POSITIVE", justification);
-      } else if (entityIds.length) {
-        for (const eid of entityIds) {
-          last = await API.setDisposition(result.case_id, "FALSE_POSITIVE", justification, { matchEntityId: eid });
-        }
-      } else {
-        toast("These matches carry no entity reference and can only be adjudicated with “Close All Matches”.", "err");
-        return;
-      }
-      const closedRows = all ? rows : rows.filter((r) => r.dataset.entity);
-      closedRows.forEach((r) => { r.classList.add("closed"); const c = $(".mrow-check input", r); if (c) c.checked = false; });
-      const host = rows[0] && rows[0].closest("#caseDetail");
-      if (host) {
-        syncRiskSummary(host);
-        applyCaseStatus(host, last && last.status, last && last.resolution);
-      }
-      toast(all ? "All matches closed as false positive." : "Match closed as false positive.", "ok");
-      logActivity(`Case ${result.case_id} — ${all ? "all matches" : rows.length + " match(es)"} closed as false positive by ${currentUserName()}`);
-      refreshCaseCount(); loadActivity();
-    } catch (e) {
-      toast(e.message, "err");
-    }
   }
 
   // Screening submit
@@ -1847,6 +1805,13 @@
         (c) => c.status === "To Be Reviewed" || c.status === "Hit" || c.status === "Escalated"
       ).length;
       $("#caseCount").textContent = open;
+      // MLRO review queue: cases currently sitting in Escalated, awaiting compliance sign-off.
+      const escalated = allCases.filter((c) => c.status === "Escalated").length;
+      const escBadge = $("#escalatedCount");
+      if (escBadge) {
+        escBadge.textContent = escalated;
+        escBadge.hidden = escalated === 0;
+      }
     } catch (_) {
       /* silent — count is non-critical */
     }
@@ -2253,12 +2218,10 @@
           </span>
         </td>
         ${rsCell(buckets[i].watchlist, closed)}
-        ${rsCell(buckets[i].press, closed)}
-        ${rsCell(buckets[i].adverse, closed)}
         <td class="rs-date">${escapeHtml(searchDate)}</td>
       </tr>
       <tr class="rs-detail-tr" id="rs-detail-${i}" data-rs-detail="${i}">
-        <td colspan="5">
+        <td colspan="3">
           <div class="rs-detail-wrap" inert>
             <div class="rs-detail-inner">${rsDetail(v, buckets[i], closed)}</div>
           </div>
@@ -2276,10 +2239,6 @@
               <th class="rs-th-name">Name Variation</th>
               <th class="rs-th-cat">Watchlists &amp; Sanctions<span class="rs-help" tabindex="0"
                 title="Government watchlists plus global and local sanctions, terrorism, PEP and criminal lists (source tiers 1–5, 7–8, 10).">?</span></th>
-              <th class="rs-th-cat">Press Releases<span class="rs-help" tabindex="0"
-                title="Regulator and law-enforcement press releases and enforcement actions (source tier 6).">?</span></th>
-              <th class="rs-th-cat">Adverse Media<span class="rs-help" tabindex="0"
-                title="Negative news coverage from screened media sources (source tier 9).">?</span></th>
               <th class="rs-th-date">Search Date</th>
             </tr></thead>
             <tbody>${rows}</tbody>
@@ -2321,64 +2280,6 @@
       }));
   }
 
-  /* Re-derive summary badges from the live match list after hits are closed,
-     without re-rendering (and losing scroll position in) the whole case.
-     §4 invariant: a hit counts as adjudicated ONLY when its accordion row is
-     found and carries .closed — an unlocatable row fails toward "open", so a
-     green badge can never appear while any hit in the bucket is unresolved. */
-  function syncRiskSummary(host) {
-    const isClosedInDom = (idx) => {
-      const r = $(`.mrow[data-idx="${CSS.escape(idx)}"]`, host);
-      return !!r && r.classList.contains("closed");
-    };
-    $$(".rs-cell[data-idxs]", host).forEach((td) => {
-      const idxs = td.dataset.idxs.split(",").filter(Boolean);
-      const hot = new Set((td.dataset.hot || "").split(",").filter(Boolean));
-      const open = idxs.filter((idx) => !isClosedInDom(idx));
-      const pill = td.querySelector(".rs-pill");
-      if (!pill) return;
-      if (!open.length) {
-        pill.outerHTML = `<span class="rs-pill rs-clear">✓ ${idxs.length} Cleared</span>`;
-      } else {
-        const danger = open.some((idx) => hot.has(idx));
-        pill.outerHTML =
-          `<span class="rs-pill ${danger ? "rs-danger" : "rs-warn"}">${open.length} Open Hit${open.length === 1 ? "" : "s"}</span>`;
-      }
-    });
-    $$("[data-hit-stat]", host).forEach((sp) => {
-      if (sp.dataset.idx !== undefined && isClosedInDom(sp.dataset.idx)) {
-        sp.textContent = "✓ Cleared";
-        sp.classList.remove("rs-warn");
-        sp.classList.add("rs-clear");
-      }
-    });
-  }
-
-  /* Reflect the server-derived case status in the hero badge and disposition
-     panel in place — no full re-render, so the analyst's scroll position,
-     checkbox state and expanded rows all survive (§4 + UI re-sync). */
-  function applyCaseStatus(host, status, resolution) {
-    if (!host || !status) return;
-    if (activeCase) activeCase.status = status;
-    const badge = $(".case-hero .status", host);
-    if (badge) {
-      badge.textContent = STATUS_LABEL[status] || status;
-      badge.className = `status ${STATUS_CLASS[status] || "st-nomatch"}`;
-    }
-    const disp = $("#caseDisp", host);
-    if (!disp) return;
-    if (["Cleared", "Blocked"].includes(status)) {
-      disp.innerHTML = `<h4>Disposition</h4>
-        <p class="hint">All ${resolution ? resolution.total_matches + " " : ""}hits are adjudicated —
-        this case is <strong>${escapeHtml(STATUS_LABEL[status] || status)}</strong>, recorded in the
-        tamper-evident audit ledger below.</p>`;
-    } else if (resolution && resolution.open_matches > 0) {
-      const req = $(".pill-req", disp);
-      if (req) req.textContent =
-        `${resolution.open_matches} of ${resolution.total_matches} hit${resolution.total_matches === 1 ? "" : "s"} open`;
-    }
-  }
-
   function renderCaseDetail(c, audit, googleDispositions = []) {
     c.risk_level = normRisk(c.risk_level);
     // §4: closure is DERIVED, never trusted — a stored closed status with open hits still renders as open for adjudication
@@ -2389,10 +2290,47 @@
     const hasHits = (c.hit_count || 0) > 0;
     const stLabel = STATUS_LABEL[c.status] || c.status;
     const stClass = STATUS_CLASS[c.status] || "st-nomatch";
-    const dispositioned = ["Cleared", "Blocked", "Escalated"].includes(c.status);
 
     // Per-case micro-dashboard: matches found, false positives, cases closed.
     const disps = c.dispositions || [];
+
+    // MLRO-facing: the analyst's own words from the moment they escalated —
+    // surfaced separately from the audit trail so a reviewer doesn't have to
+    // dig through every status change to find why this case is in their queue.
+    const mlroReview = c.status === "Escalated";
+    const escDisp = mlroReview
+      ? [...disps].reverse().find((d) => d.disposition === "ESCALATED")
+      : null;
+    const escalationBlock = escDisp
+      ? `<div class="panel escalation-rationale">
+           <h3>Escalation Rationale</h3>
+           <p class="hint">Analyst justification recorded when this case was escalated for MLRO review.</p>
+           <div class="esc-rationale-quote">
+             <p class="esc-rationale-text">${escapeHtml(escDisp.justification)}</p>
+           </div>
+           <div class="esc-rationale-badges">
+             <span class="esc-badge">Escalated by: ${escapeHtml(escDisp.analyst)}</span>
+             <span class="esc-badge esc-badge-status">Status: Pending MLRO Review</span>
+           </div>
+           <div class="esc-rationale-date">${escapeHtml(fmtDate(escDisp.created_at))}</div>
+
+           <div class="mlro-action-bar">
+             <p class="mlro-action-lab">MLRO Decision</p>
+             <button type="button" class="mlro-btn mlro-approve" data-mlro="APPROVE">
+               <span class="mlro-emoji" aria-hidden="true">🟢</span>
+               <span class="mlro-btn-text"><strong>Approve Case / True Match</strong><small>Confirm sanction/PEP match &amp; freeze/block</small></span>
+             </button>
+             <button type="button" class="mlro-btn mlro-discount" data-mlro="DISCOUNT">
+               <span class="mlro-emoji" aria-hidden="true">🔴</span>
+               <span class="mlro-btn-text"><strong>Discount / Close Case</strong><small>Override match as False Positive</small></span>
+             </button>
+             <button type="button" class="mlro-btn mlro-sendback" data-mlro="SENDBACK">
+               <span class="mlro-emoji" aria-hidden="true">🟡</span>
+               <span class="mlro-btn-text"><strong>Send Back to Analyst</strong><small>Request further EDD or documentation</small></span>
+             </button>
+           </div>
+         </div>`
+      : "";
     const falsePositives = disps.filter((d) => d.disposition === "FALSE_POSITIVE").length;
     const closed = disps.filter((d) => ["FALSE_POSITIVE", "TRUE_MATCH"].includes(d.disposition)).length
       + (["Cleared", "Blocked"].includes(c.status) && !disps.length ? 1 : 0);
@@ -2420,20 +2358,14 @@
            <p>This subject returned zero hits in ${(c.threshold || 0.85) >= 0.95 ? "Exact" : "Fuzzy"} match mode. The case is <strong>Clear</strong> — no analyst disposition is required.</p></div>
          </div>`;
 
-    const dispositionBlock = (hasHits && !dispositioned)
-      ? `<div class="disposition" id="caseDisp">
-           <h4>Analyst Disposition <span class="pill-req">${openMatches} of ${(c.matches || []).length} hit${(c.matches || []).length === 1 ? "" : "s"} open</span></h4>
-           <p class="hint">Select a resolution status and record a mandatory justification.</p>
-           <button class="btn btn-primary" data-disp-open>Record Disposition</button>
-         </div>`
-      : (hasHits
-          ? `<div class="disposition"><h4>Disposition</h4>
-             <p class="hint">This case is <strong>${escapeHtml(stLabel)}</strong> — recorded in the tamper-evident audit ledger below.</p></div>`
-          : "");
-
-    const recBlock = c.recommendation
-      ? `<div class="res-rec" style="border-left-color:${RISK_HEX[c.risk_level] || "#7d8494"}">
-           <strong>Recommendation:</strong> ${escapeHtml(c.recommendation)}
+    // Once a case is under MLRO review, the risk-level recommendation is stale —
+    // the open question is no longer "how risky is this" but "what does the MLRO decide."
+    const recommendationText = mlroReview
+      ? "MLRO Decision Required. Review analyst escalation rationale and render final decision (Approve, Reject/Discount, or Request Information)."
+      : c.recommendation;
+    const recBlock = recommendationText
+      ? `<div class="res-rec${mlroReview ? " res-rec-mlro" : ""}" style="border-left-color:${mlroReview ? RISK_HEX.HIGH : (RISK_HEX[c.risk_level] || "#7d8494")}">
+           <strong>Recommendation:</strong> ${escapeHtml(recommendationText)}
          </div>`
       : "";
 
@@ -2474,12 +2406,9 @@
       ${riskSummaryTable(c)}
 
       <div class="check-tabs" role="tablist">
-        <button class="check-tab active" data-check="kilalanin" role="tab">
-          <span class="ct-ico">🛡️</span> Kilalanin Screening</button>
-        <button class="check-tab" data-check="google" role="tab">
-          <span class="ct-ico"><svg viewBox="0 0 20 20" fill="none"><circle cx="8.7" cy="8.7" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 16.5 12.8 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span> Google Search</button>
-        <button class="check-tab" data-check="ai" role="tab">
-          <span class="ct-ico"><svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 11.6 7 16 8.6l-4.4 1.6L10 14.7l-1.6-4.5L4 8.6l4.4-1.6L10 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M15.8 13.5v3M14.3 15h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span> AI Search</button>
+        <button class="check-tab active" data-check="kilalanin" role="tab">Kilalanin Screening</button>
+        <button class="check-tab" data-check="google" role="tab">Google Search</button>
+        <button class="check-tab" data-check="ai" role="tab">AI Search</button>
         <span class="ct-spacer"></span>
         <button class="btn btn-primary btn-sm" data-download-all title="Compile all four reports into one ZIP">
           <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -2490,14 +2419,16 @@
       <div class="check-panel active" data-panel="kilalanin">
         ${recBlock}
         ${clearanceOrMatches}
-        ${dispositionBlock}
       </div>
       <div class="check-panel" data-panel="google" hidden></div>
       <div class="check-panel" data-panel="ai" hidden></div>
 
-      <div class="panel case-history">
-        <h3>Case History and Audit Trail</h3>
-        ${caseHistoryTimeline(audit, disps, googleDispositions)}
+      <div class="case-history-row${escalationBlock ? " has-escalation" : ""}">
+        ${escalationBlock}
+        <div class="panel case-history">
+          <h3>Case History and Audit Trail</h3>
+          ${caseHistoryTimeline(audit, disps, googleDispositions)}
+        </div>
       </div>`;
 
     wireCaseDetail(c);
@@ -2512,8 +2443,17 @@
     if (report) report.addEventListener("click", () =>
       API.downloadReport(c.id).catch((e) => toast(e.message, "err")));
 
-    const dispOpen = $("[data-disp-open]", el);
-    if (dispOpen) dispOpen.addEventListener("click", () => caseDisposition(c));
+    $$("[data-disp-open]", el).forEach((btn) => btn.addEventListener("click", () => {
+      const checkedRows = $$(".mrow:not(.closed)", el).filter((r) => $(".mrow-check input", r).checked);
+      const entityIds = checkedRows.map((r) => r.dataset.entity).filter(Boolean);
+      if (checkedRows.length && !entityIds.length) {
+        toast("These matches carry no entity reference and can't be closed individually — clear the selection to record a case-wide disposition instead.", "err");
+        return;
+      }
+      caseDisposition(c, entityIds);
+    }));
+
+    $$("[data-mlro]", el).forEach((btn) => btn.addEventListener("click", () => mlroAction(c, btn.dataset.mlro)));
 
     // OSINT tabs + interactive match list (moved here from the workspace, #3).
     const caseResult = {
@@ -2527,9 +2467,9 @@
     osint.result = caseResult; osint.google = null; osint.ai = null;
     osint.googleLoading = false; osint.aiLoading = false;
     wireCheckTabs(caseResult, el);
-    wireMatchPanel(el, caseResult);
+    wireMatchPanel(el);
 
-    // restores adjudication state onto accordion rows so the DOM agrees with the ledger — syncRiskSummary derives from .closed (§4)
+    // restores adjudication state onto accordion rows so the DOM agrees with the ledger (§4)
     const closed = rsClosedSet(c);
     $$(".mrow", el).forEach((r) => {
       const m = (c.matches || [])[Number(r.dataset.idx)];
@@ -2537,10 +2477,17 @@
     });
   }
 
-  async function caseDisposition(c) {
+  /* entityIds: matches the analyst checked in the list. Non-empty ⇒ scope
+     False Positive/True Match to just those hits (one disposition call per
+     entity, §4 hit-level closure); empty ⇒ a case-wide bulk disposition.
+     Escalate always escalates the whole case — the API has no per-hit form. */
+  async function caseDisposition(c, entityIds = []) {
+    const scoped = entityIds.length > 0;
     const choice = await openModal({
-      title: "Record disposition",
-      body: "Select a resolution status and record a mandatory justification. This is written to the tamper-evident audit ledger.",
+      title: scoped ? `Record disposition for ${entityIds.length} selected match${entityIds.length === 1 ? "" : "es"}` : "Record disposition",
+      body: scoped
+        ? "Select a resolution status and record a mandatory justification. False Positive / True Match apply only to the selected match(es); Escalate always escalates the whole case. This is written to the tamper-evident audit ledger."
+        : "Select a resolution status and record a mandatory justification. This is written to the tamper-evident audit ledger.",
       confirmText: "Record Disposition",
       statusOptions: [
         { value: "FALSE_POSITIVE", label: "Close as False Positive" },
@@ -2557,12 +2504,72 @@
       if (action === "ESCALATE") {
         await API.escalate(c.id, justification);
         toast("Case escalated to compliance officer.", "ok");
+      } else if (scoped) {
+        for (const eid of entityIds) {
+          await API.setDisposition(c.id, action, justification, { matchEntityId: eid, whitelist: isFP });
+        }
+        toast(`${entityIds.length} match${entityIds.length === 1 ? "" : "es"} ${action === "TRUE_MATCH" ? "confirmed as true match" : "closed as false positive"}.`, "ok");
       } else {
         await API.setDisposition(c.id, action, justification, { whitelist: isFP });
         toast(action === "TRUE_MATCH" ? "Recorded as confirmed true match." : "Closed as false positive.", "ok");
       }
-      logActivity(`Case ${c.id} ${action === "ESCALATE" ? "escalated" : action === "TRUE_MATCH" ? "confirmed as true match" : "closed as false positive"} by ${currentUserName()}`);
+      logActivity(`Case ${c.id} ${action === "ESCALATE" ? "escalated" : action === "TRUE_MATCH" ? "confirmed as true match" : "closed as false positive"}${scoped ? ` (${entityIds.length} match(es))` : ""} by ${currentUserName()}`);
       openCase(c.id);          // re-render with the new status + fresh audit trail
+      refreshCaseCount();
+      loadActivity();
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  }
+
+  const MLRO_ACTIONS = {
+    APPROVE: {
+      title: "Approve Case — Confirm True Match",
+      body: "This confirms the sanction/PEP match as genuine. The case will be closed as <strong>Blocked</strong> and the subject frozen pending compliance action.",
+      confirmText: "Approve & Block",
+      danger: true,
+      placeholder: "Justification for confirming the match (required)…",
+    },
+    DISCOUNT: {
+      title: "Discount / Close Case",
+      body: "This overrides the match as a false positive and closes the case as <strong>Cleared</strong>.",
+      confirmText: "Discount & Close",
+      placeholder: "Justification for discounting the match (required)…",
+    },
+    SENDBACK: {
+      title: "Send Back to Analyst",
+      body: "The case leaves the MLRO queue and reopens as <strong>To Be Reviewed</strong> so the analyst can gather what you're requesting.",
+      confirmText: "Send Back",
+      placeholder: "What additional EDD or documentation is required (required)…",
+    },
+  };
+
+  /* The three supervisory decisions available once a case is sitting in the
+     MLRO queue (status === Escalated) — deliberately separate from the
+     generic Record Disposition flow, which still handles hit-level closes. */
+  async function mlroAction(c, kind) {
+    const cfg = MLRO_ACTIONS[kind];
+    if (!cfg) return;
+    const justification = await openModal({
+      title: cfg.title, body: cfg.body, confirmText: cfg.confirmText, danger: !!cfg.danger,
+      input: { placeholder: cfg.placeholder, minLength: 3, error: "A justification is required." },
+    });
+    if (!justification) return;
+    try {
+      if (kind === "APPROVE") {
+        await API.setDisposition(c.id, "TRUE_MATCH", justification);
+        toast("Case approved as a confirmed true match — Blocked.", "ok");
+      } else if (kind === "DISCOUNT") {
+        await API.setDisposition(c.id, "FALSE_POSITIVE", justification, { whitelist: true });
+        toast("Case discounted as false positive — Cleared.", "ok");
+      } else {
+        await API.changeStatus(c.id, "To Be Reviewed", justification);
+        toast("Case sent back to the analyst for further review.", "ok");
+      }
+      const verb = kind === "APPROVE" ? "approved as true match"
+        : kind === "DISCOUNT" ? "discounted as false positive" : "sent back to analyst";
+      logActivity(`Case ${c.id} ${verb} by ${currentUserName()} (MLRO review)`);
+      openCase(c.id);
       refreshCaseCount();
       loadActivity();
     } catch (e) {

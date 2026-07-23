@@ -261,6 +261,7 @@ a {
   display: grid;
   place-items: center;
 }
+.nav-item .count.count-danger { background: var(--danger); }
 
 .sidebar-foot {
   border-top: 1px solid var(--sidebar-border);
@@ -541,16 +542,6 @@ a {
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
-}
-.pill-req {
-  margin-left: auto;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--danger-soft-text);
-  background: var(--danger-soft);
-  padding: 3px 9px;
-  border-radius: 20px;
 }
 .pill-opt {
   margin-left: auto;
@@ -1024,6 +1015,9 @@ input[type="range"]::-moz-range-track { background: transparent; }
   color: var(--text);
   border-left: 4px solid var(--accent);
 }
+/* Escalated cases: the recommendation is now an MLRO call to action, not a
+   risk-level readout — flag it with the same danger tint as the queue badge. */
+.res-rec-mlro { background: var(--danger-soft); color: var(--danger-soft-text); font-weight: 600; }
 .res-body {
   padding: 8px 22px 20px;
 }
@@ -1130,21 +1124,6 @@ input[type="range"]::-moz-range-track { background: transparent; }
   margin-top: 6px;
 }
 
-.disposition {
-  margin: 4px 22px 20px;
-  padding: 16px 18px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-.disposition h4 {
-  font-size: 12.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-2);
-  margin-bottom: 12px;
-}
 .btn-danger {
   background: var(--danger);
   border-color: var(--danger);
@@ -1940,6 +1919,63 @@ tr[data-case]:focus-visible { outline: 2px solid var(--accent); outline-offset: 
    with explicit hit-resolution events. Resolution entries use a heavier,
    institutional badge treatment so they read as distinct decision records
    rather than routine log lines. */
+.case-history-row { display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
+.case-history-row.has-escalation .case-history { margin-top: 0; }
+@media (min-width: 980px) {
+  /* stretch (not start): both columns share the row's full height, so the
+     shorter rationale card never leaves bare whitespace under itself. */
+  .case-history-row.has-escalation { display: grid; grid-template-columns: 320px 1fr; align-items: stretch; }
+}
+/* MLRO-facing callout: the analyst's own escalation justification, kept
+   visually distinct (danger accent) from the neutral audit timeline beside it. */
+.escalation-rationale {
+  margin-top: 0; border-left: 3px solid var(--danger); background: var(--danger-soft);
+  display: flex; flex-direction: column; height: 100%;
+}
+.escalation-rationale h3 { color: var(--danger-soft-text); }
+.escalation-rationale > .hint { color: var(--danger-soft-text); opacity: .85; }
+/* Quoted-document treatment: a fixed light card regardless of theme, so the
+   analyst's own words read as unambiguous dark-on-white evidence rather than
+   inheriting the low-contrast gray used for surrounding hint text. */
+.esc-rationale-quote {
+  margin-top: 10px; padding: 12px 14px; border-radius: var(--radius-sm);
+  background: #ffffff; border: 1px solid rgba(0, 0, 0, 0.08); box-shadow: var(--shadow-sm);
+}
+.esc-rationale-text {
+  margin: 0; font-size: 13.5px; line-height: 1.6; font-weight: 700; color: #1f2937;
+}
+.esc-rationale-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.esc-badge {
+  display: inline-flex; align-items: center; font-size: 11px; font-weight: 700;
+  padding: 3px 10px; border-radius: 999px; background: var(--surface); color: var(--text-2);
+  border: 1px solid var(--border);
+}
+.esc-badge-status { background: var(--danger); color: #fff; border-color: transparent; }
+.esc-rationale-date { margin-top: 8px; font-size: 11px; color: var(--danger-soft-text); opacity: .85; }
+
+/* MLRO decision bar: three color-coded supervisory actions, stacked to fit
+   the narrow rationale column. */
+.mlro-action-bar { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-strong); }
+.mlro-action-lab {
+  margin: 0 0 8px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--danger-soft-text);
+}
+.mlro-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px;
+  padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--surface); font: inherit; text-align: left; cursor: pointer;
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.mlro-btn:hover { box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+.mlro-btn:first-of-type { margin-top: 0; }
+.mlro-emoji { font-size: 16px; flex: none; line-height: 1; }
+.mlro-btn-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mlro-btn-text strong { font-size: 12.5px; color: var(--text); }
+.mlro-btn-text small { font-size: 11px; color: var(--text-2); }
+.mlro-approve { border-color: var(--ok); }
+.mlro-discount { border-color: var(--danger); }
+.mlro-sendback { border-color: var(--warn); }
+
 .case-history { margin-top: 4px; }
 /* Own bounded box, same treatment as the Google Search result list (.gs-list)
    below, so a long history scrolls in place instead of growing the page. */
@@ -2206,7 +2242,7 @@ select.modal-input { padding: 10px 34px 10px 12px; appearance: auto; }
 .mgroup.open .mgroup-body { display: block; }
 
 .mrow {
-  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
   padding: 9px 14px; border-top: 1px solid var(--border); background: var(--surface);
 }
 .mrow:first-child { border-top: none; }
@@ -2227,7 +2263,6 @@ select.modal-input { padding: 10px 34px 10px 12px; appearance: auto; }
   display: inline-flex; transition: transform .18s;
 }
 .mrow.expanded .mrow-toggle { transform: rotate(180deg); }
-.mrow-close { flex: none; }
 .mrow-detail {
   grid-column: 1 / -1; padding: 10px 2px 4px; border-top: 1px dashed var(--border); margin-top: 4px;
 }
@@ -2247,7 +2282,6 @@ select.modal-input { padding: 10px 34px 10px 12px; appearance: auto; }
 .dash-filter-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 
 @media (max-width: 720px) {
-  .mrow { grid-template-columns: auto 1fr auto; }
   .mrow-toggle { display: none; }
   .summary-bar { gap: 14px; }
   .sum-why { padding-left: 0; border-left: none; }
@@ -2317,8 +2351,6 @@ select.modal-input { padding: 10px 34px 10px 12px; appearance: auto; }
   background: var(--surface); color: var(--text);
   border-color: var(--border); box-shadow: var(--shadow-sm);
 }
-.check-tab .ct-ico { display: inline-flex; font-size: 15px; }
-.check-tab .ct-ico svg { width: 15px; height: 15px; display: block; }
 .ct-spacer { flex: 1 1 auto; }
 .check-panel { padding-top: 16px; margin-bottom: 16px; animation: hudIn .25s ease; }
 .check-panel[hidden] { display: none; }
@@ -2375,7 +2407,6 @@ select.modal-input { padding: 10px 34px 10px 12px; appearance: auto; }
 .gs-resolution-true-match { background: var(--danger-soft); color: var(--danger-soft-text); }
 .gs-resolution-partial-match { background: var(--warn-soft); color: var(--warn-soft-text); }
 .gs-reason { font-size: 12px; color: var(--text-2); margin-top: 4px; }
-.gs-close { flex: none; }
 
 /* AI Search intelligence card */
 .ai-card {
@@ -2456,15 +2487,19 @@ select.modal-input { padding: 10px 34px 10px 12px; appearance: auto; }
 .rs-head-row h3 { margin: 0; }
 .rs-head-row .hint { margin: 0; }
 .rs-scroll { overflow-x: auto; }
-.rs-table { min-width: 760px; }
+.rs-table { min-width: 480px; width: 100%; }
 .rs-table thead th {
   background: var(--surface-3);          /* soft slate header … */
   color: var(--text);                    /* … with high-contrast text */
   border-top: 1px solid var(--border);
 }
-/* Consistent column alignment: name left, category badges centred, date right —
-   header and body cells always agree. */
+/* Consistent column alignment: name left, category badge centred, date right —
+   header and body cells always agree. Three columns now (Press/Adverse dropped),
+   so give the name column the lion's share and let the other two settle. */
 .rs-table th, .rs-table td { vertical-align: middle; }
+.rs-table th.rs-th-name { width: 50%; }
+.rs-table th.rs-th-cat { width: 30%; }
+.rs-table th.rs-th-date { width: 20%; }
 .rs-table th.rs-th-cat, .rs-table td.rs-cell { text-align: center; }
 .rs-table th.rs-th-date, .rs-table td.rs-date { text-align: right; }
 .rs-help {

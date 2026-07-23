@@ -220,9 +220,9 @@ def _recommendation(level: str, escalate: bool) -> str:
                 "or discount it. File for MLRO review where the trigger is a "
                 "prohibited list.")
     if level == "MEDIUM":
-        return ("Analyst review required. Corroborate identity with supporting documents; "
+        return ("Corroborate identity with supporting documents before proceeding; "
                 "apply enhanced due diligence if the match is not discounted.")
     if level == "LOW":
-        base = "Low-confidence hit. Analyst should review and document a discount rationale."
+        base = "Low-confidence hit — document a discount rationale before proceeding."
         return base + (" Escalation flagged due to missing identifiers." if escalate else "")
     return "No action beyond standard record-keeping."

@@ -1,13 +1,13 @@
 """
 General web-search layer for the Google Search screening tab.
 
-Queries Google News RSS for the subject (general coverage, not adverse-biased)
-and normalizes results to {title, url, snippet, domain, source, published}. When
-the network is unavailable the module returns a small, clearly-labelled mock set
-so the tab always renders during offline demos.
-
-This is distinct from `news_providers.py`, which is tuned for adverse-media
-sourcing (it appends fraud/laundering/sanctions terms to the query).
+Queries Google News RSS for the subject, biased toward adverse-media coverage
+(the same ADVERSE_TERMS bias `news_providers.py` uses for its provider chain)
+so the tab surfaces fraud/sanctions/laundering-relevant hits instead of
+unrelated bios, directories or human-interest pieces. Results are normalized
+to {title, url, snippet, domain, source, published}. When the network is
+unavailable the module returns a small, clearly-labelled mock set so the tab
+always renders during offline demos.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 from html import unescape
 from xml.etree import ElementTree as ET
+
+from .news_providers import ADVERSE_TERMS
 
 log = logging.getLogger("kilalanin.websearch")
 
@@ -39,18 +41,18 @@ def _clean(text: str) -> str:
 
 
 def _mock(name: str, limit: int) -> list[dict]:
-    """Deterministic placeholder results for offline demos."""
+    """Deterministic placeholder results for offline demos — adverse-media flavored, matching the live query bias."""
     seeds = [
-        ("{n} named in corporate filing review", "Business Wire", "businesswire.com",
-         "A routine registry review references {n} in connection with a corporate filing. No adverse findings are asserted in the source."),
-        ("Profile: who is {n}?", "Wikipedia", "en.wikipedia.org",
-         "Open-encyclopedia background entry for {n}, including career summary and public roles."),
-        ("{n} — public records and business associations", "OpenCorporates", "opencorporates.com",
-         "Aggregated corporate-registry records mentioning {n} across multiple jurisdictions."),
-        ("Local outlet covers community event featuring {n}", "Regional Herald", "regionalherald.example",
-         "Human-interest coverage mentioning {n}; not adverse in nature."),
-        ("{n} listed in conference speaker directory", "EventHub", "eventhub.example",
-         "Directory listing showing {n} as a scheduled speaker at an industry event."),
+        ("{n} referenced in regulatory enforcement roundup", "Compliance Wire", "compliancewire.example",
+         "A sector enforcement digest references {n} in passing; no direct allegation is made in the source."),
+        ("Investigation update mentions {n} among reviewed parties", "Regional Herald", "regionalherald.example",
+         "An ongoing fraud investigation report lists {n} among parties reviewed; no finding of wrongdoing is asserted."),
+        ("{n} named in sanctions-adjacent corporate filing dispute", "Business Wire", "businesswire.com",
+         "A filing dispute referencing sanctions exposure names {n}; the source asserts no wrongdoing."),
+        ("Anti-money-laundering audit cites {n} as a reviewed counterparty", "Financial Crime Monitor", "fincrimemonitor.example",
+         "A routine AML audit lists {n} among counterparties reviewed for the period; no adverse finding is recorded."),
+        ("Corruption-probe coverage briefly names {n}", "Global Compliance Desk", "globalcompliancedesk.example",
+         "Coverage of a wider corruption probe briefly names {n} in a list of reviewed entities; no charges are described."),
     ]
     out = []
     for i, (t, src, dom, snip) in enumerate(seeds[:limit]):
@@ -68,7 +70,7 @@ def _mock(name: str, limit: int) -> list[dict]:
 
 def google_search(name: str, *, limit: int = 8, timeout: int = 15) -> dict:
     """Return {query, results[], live}. Falls back to mock results if offline."""
-    q = urllib.parse.quote(f'"{name}"')
+    q = urllib.parse.quote(f'"{name}" {ADVERSE_TERMS}')
     url = _RSS.format(q=q)
     try:
         req = urllib.request.Request(url, headers=_UA)
