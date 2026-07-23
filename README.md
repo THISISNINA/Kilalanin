@@ -2,8 +2,6 @@
 
 A personal project: a local compliance screening tool for AML / KYC / KYB checks. It screens names against watchlists and sanctions lists, press releases, and adverse media, and pushes any hits through a case management workflow.
 
-This is not audited or deployed anywhere. I built it to work through what a real screening and case management console looks like end to end, not as a production compliance product. Treat it as a portfolio project, not something to run a regulated program on.
-
 > The engine surfaces data, scores, and recommendations, and flags cases for escalation. It does not auto-clear or auto-block anyone. Final disposition is always made by a human analyst.
 
 ---
