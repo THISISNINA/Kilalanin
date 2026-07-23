@@ -56,5 +56,5 @@ def send_admin_invite(*, to_email: str, company_name: str, registration_link: st
         log.info("[invite] sent to %s for %s", to_email, company_name)
         return True
     except Exception as exc:  # noqa: BLE001
-        log.warning("[invite] SMTP send failed (%s) — link still returned to admin", exc)
+        log.warning("[invite] SMTP send failed (%s) - link still returned to admin", exc)
         return False

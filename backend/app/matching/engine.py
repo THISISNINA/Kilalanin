@@ -81,7 +81,7 @@ def clamp_threshold(value: float) -> float:
 
 def _identifier_overlap(subject: Subject, candidate: Candidate) -> tuple[list[str], list[str]]:
     """Return (matched_identifiers, missing_identifiers) for corroboration; 'missing' (subject or candidate lacks a value) drives homonym escalation.
-    Entities never carry date of birth, passport, national ID, or nationality — those
+    Entities never carry date of birth, passport, national ID, or nationality - those
     are individual-specific, so a corporate subject never accrues a 'missing' penalty
     for them (a positive match still counts, e.g. a registry ID happening to align)."""
     matched: list[str] = []
@@ -102,7 +102,7 @@ def _identifier_overlap(subject: Subject, candidate: Candidate) -> tuple[list[st
     return matched, missing
 
 
-# Shared scoring pool, created on first use — a per-request pool would pay thread startup on every screen.
+# Shared scoring pool, created on first use - a per-request pool would pay thread startup on every screen.
 _SCORING_POOL: ThreadPoolExecutor | None = None
 _POOL_LOCK = threading.Lock()
 

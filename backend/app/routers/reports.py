@@ -26,7 +26,7 @@ log = logging.getLogger("kilalanin.reports")
 
 def _safe_filename(name: str) -> str:
     """Strip characters that could break out of the quoted Content-Disposition filename
-    (CR/LF header injection, embedded quotes) — needed now that the download name comes from
+    (CR/LF header injection, embedded quotes) - needed now that the download name comes from
     analyst-entered text (client_case_id / subject_name) rather than the internal system id."""
     cleaned = re.sub(r'[\r\n"]', "", name or "").strip()
     return cleaned or "screening-report"
@@ -70,7 +70,7 @@ def case_bundle(case_id: str, body: BundleIn, user: dict = Depends(require_activ
     audit_rows = db.read_audit(limit=1000, resource_id=case_id)
     try:
         bundle = build_bundle(case, audit_rows, body.google, body.ai)
-    except Exception:  # noqa: BLE001 — reportlab missing / render error
+    except Exception:  # noqa: BLE001 - reportlab missing / render error
         log.exception("Report bundle failed for case %s", case_id)
         raise HTTPException(status_code=500, detail="Report bundle generation failed.")
     db.append_audit("REPORT_BUNDLE", user["name"], "screening", case_id,

@@ -10,7 +10,7 @@ Covers the gaps found in that audit and fixed alongside it:
   * settings.py  PATCH now requires an admin, not just an active analyst
   * db.py        next_system_id() mints per-company SYSTEM-NNNNNN ids that can't collide
   * db.py        search_screenings() locks CASE_ID/REFERENCE/SUBJECT search to company_id
-  * screen.py    system_id is never returned in case JSON — internal id only, not user-facing
+  * screen.py    system_id is never returned in case JSON - internal id only, not user-facing
 """
 
 import json
@@ -87,7 +87,7 @@ with db.cursor() as conn:
             (cid, name, f"{cid}-CODE", f"admin@{cid}.test"),
         )
 
-print("\n[1] workflow.py — dispositions/google-dispositions are tenant-scoped")
+print("\n[1] workflow.py - dispositions/google-dispositions are tenant-scoped")
 db.insert_screening(
     {
         "id": "CASE-TI-001", "company_id": "CO-A", "inquiry_ref": None,
@@ -124,7 +124,7 @@ check("owner (company A) CAN read google-dispositions",
 check("other tenant (company B) is 404'd on google-dispositions",
       raises_404(workflow.google_dispositions, "CASE-TI-001", user=USER_B))
 
-print("\n[2] monitoring.py — schedules are tenant-scoped")
+print("\n[2] monitoring.py - schedules are tenant-scoped")
 monitoring_router.schedule(
     ScheduleIn(subject_name="Monitored Subject", frequency="daily"), user=USER_A,
 )
@@ -142,7 +142,7 @@ check("company B cannot trigger company A's schedule (404)",
 check("company A itself can still pause its own schedule",
       monitoring_router.pause(mon_id, active=False, user=USER_A)["success"] is True)
 
-print("\n[3] audit.py — /note cannot be pinned to another tenant's case")
+print("\n[3] audit.py - /note cannot be pinned to another tenant's case")
 check("owner (company A) CAN attach a note to its own case",
       audit_router.add_note(
           audit_router.NoteIn(resource_id="CASE-TI-001", note="ok"), user=USER_A,
@@ -154,7 +154,7 @@ check("other tenant (company B) is 404'd attaching a note to company A's case",
           user=USER_B,
       ))
 
-print("\n[4] settings.py — PATCH requires an admin, not just an active analyst")
+print("\n[4] settings.py - PATCH requires an admin, not just an active analyst")
 analyst_token = security.issue_token("analyst@co-a.test", "Analyst A", "analyst", company_id="CO-A")
 admin_token = security.issue_token("admin@co-a.test", "Admin A", "admin", company_id="CO-A")
 try:
@@ -165,7 +165,7 @@ except HTTPException as e:
 check("a plain analyst is rejected by require_admin (403)", analyst_rejected)
 check("a company admin passes require_admin", require_admin(f"Bearer {admin_token}")["role"] == "admin")
 
-print("\n[5] db.py — per-company SYSTEM-NNNNNN ids don't collide across tenants")
+print("\n[5] db.py - per-company SYSTEM-NNNNNN ids don't collide across tenants")
 with db.cursor() as conn:
     for cid, name in (("CO-SYS-A", "Sys Company A"), ("CO-SYS-B", "Sys Company B")):
         conn.execute(
@@ -185,7 +185,7 @@ sys_a2 = seed_screening("CASE-TI-SYSA-2", "CO-SYS-A", "Sys Test Subject A2")
 check("company A's second screening advances to SYSTEM-000002 (its own counter, not B's)",
       sys_a2["system_id"] == "SYSTEM-000002")
 
-print("\n[6] db.search_screenings — identical CASE_ID/REFERENCE/SUBJECT never leak across tenants")
+print("\n[6] db.search_screenings - identical CASE_ID/REFERENCE/SUBJECT never leak across tenants")
 seed_screening("CASE-TI-DUPA", "CO-SYS-A", "John Smith", client_case_id="CASE-100", inquiry_ref="REF-2026")
 seed_screening("CASE-TI-DUPB", "CO-SYS-B", "John Smith", client_case_id="CASE-100", inquiry_ref="REF-2026")
 
@@ -207,7 +207,7 @@ check("company A's 'John Smith' search returns only company A's row",
 check("company B's 'John Smith' search returns only company B's row",
       len(subj_hits_b) == 1 and subj_hits_b[0]["id"] == "CASE-TI-DUPB")
 
-check("search never matches the internal system_id — SYSTEM-000001 returns nothing for either tenant",
+check("search never matches the internal system_id - SYSTEM-000001 returns nothing for either tenant",
       db.search_screenings(company_id="CO-SYS-A", query="SYSTEM-000001") == []
       and db.search_screenings(company_id="CO-SYS-B", query="SYSTEM-000001") == [])
 

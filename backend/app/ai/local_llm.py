@@ -44,7 +44,7 @@ def _get_client():
     if _client is None:
         _client = OpenAI(
             base_url=config.OLLAMA_BASE_URL,
-            api_key=config.OLLAMA_API_KEY,  # mock key — Ollama ignores it
+            api_key=config.OLLAMA_API_KEY,  # mock key - Ollama ignores it
             timeout=config.OLLAMA_TIMEOUT,
             max_retries=0,
         )
@@ -90,7 +90,7 @@ def chat(system: str, user: str, *, max_tokens: int = 700, json_mode: bool = Fal
             _waiting -= 1
     if not acquired:
         raise LocalAIBusy(
-            f"local AI busy — no slot within {config.AI_QUEUE_TIMEOUT}s "
+            f"local AI busy - no slot within {config.AI_QUEUE_TIMEOUT}s "
             f"(max concurrency {config.AI_MAX_CONCURRENCY})"
         )
     try:

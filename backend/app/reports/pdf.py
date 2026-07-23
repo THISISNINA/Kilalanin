@@ -20,8 +20,7 @@ try:
 except Exception:  # noqa: BLE001
     _HAVE_REPORTLAB = False
 
-# Institutional finance palette (CLAUDE.md §6): crimson/amber/forest-green semantic
-# tones, single corporate blue accent — no cream/ink/slate, no gradients.
+# Institutional finance palette (CLAUDE.md §6): crimson/amber/forest-green semantic tones, single corporate blue accent - no cream/ink/slate, no gradients.
 _LEVEL_COLOR = {
     "HIGH": "#C82333", "MEDIUM": "#E0A800",
     "LOW": BRAND_BLUE, "CLEAR": "#218838",
@@ -35,7 +34,7 @@ _DISPOSITION_LABEL = {
 
 def _resolution_lookup(case: dict):
     """Map a match's entity_id to its latest disposition, falling back to the
-    latest case-level (bulk) disposition — display-only; does not affect §4 status."""
+    latest case-level (bulk) disposition - display-only; does not affect §4 status."""
     disps = case.get("dispositions") or []
     by_entity: dict[str, dict] = {}
     bulk = None
@@ -89,11 +88,11 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
         Paragraph("<b>KILALANIN COMPLIANCE SUITE</b>", ParagraphStyle(
             "brand", parent=styles["Normal"], fontSize=13, textColor=ink)),
         Paragraph("Sanctions, PEP &amp; Adverse-Media Screening Report", styles["Small"]),
-        Paragraph("<b>CONFIDENTIAL</b> — for authorised compliance use only", ParagraphStyle(
+        Paragraph("<b>CONFIDENTIAL</b> - for authorised compliance use only", ParagraphStyle(
             "conf", parent=styles["Small"], textColor=colors.HexColor("#C82333"))),
     ]
     head = Table([[logo, title_cell,
-                   Paragraph(f"<b>{case.get('client_case_id') or '—'}</b><br/>"
+                   Paragraph(f"<b>{case.get('client_case_id') or '-'}</b><br/>"
                              f"<font size=7 color='#5b6270'>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</font>",
                              ParagraphStyle("cid", parent=styles["Normal"], fontSize=11, alignment=2))]],
                   colWidths=[18 * mm, 105 * mm, 55 * mm])
@@ -128,15 +127,15 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
         return t
 
     case_meta = kv_table([
-        ("Case ID", case.get("client_case_id") or "—"),
-        ("Reference / Report ID", case.get("inquiry_ref") or "—"),
+        ("Case ID", case.get("client_case_id") or "-"),
+        ("Reference / Report ID", case.get("inquiry_ref") or "-"),
         ("Escalation Flagged", "Yes" if case.get("escalate") else "No"),
         ("Owner / Analyst", case["owner"]),
     ])
     subj_meta = kv_table([
         ("Subject Name", case["subject_name"]),
         ("Subject Type", case["subject_type"].title()),
-        ("Screened Modules", ", ".join(case.get("modules") or []) if isinstance(case.get("modules"), list) else "—"),
+        ("Screened Modules", ", ".join(case.get("modules") or []) if isinstance(case.get("modules"), list) else "-"),
         ("Hits Returned", str(case["hit_count"])),
         ("Disposition Status", case["status"]),
     ])
@@ -159,7 +158,7 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
         data = [hdr]
         for i, m in enumerate(matches, 1):
             code = m.get("source_list_code") or m.get("category", "")
-            missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "—"
+            missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "-"
             data.append([
                 Paragraph(str(i), styles["Cell"]),
                 Paragraph(html.escape(m["matched_name"]), styles["CellBold"]),
@@ -185,7 +184,7 @@ def _render_reportlab(case: dict, audit_rows: list[dict]) -> bytes:
             if d:
                 res_label = _DISPOSITION_LABEL.get(d["disposition"], d["disposition"])
                 story.append(Paragraph(
-                    f"<b>[{i}] Resolution:</b> {html.escape(res_label)} — {html.escape(d['justification'])}",
+                    f"<b>[{i}] Resolution:</b> {html.escape(res_label)} - {html.escape(d['justification'])}",
                     ParagraphStyle("res", parent=styles["Cell"], leftIndent=4, spaceAfter=3, textColor=ink)))
     story.append(Spacer(1, 12))
 
@@ -244,7 +243,7 @@ def _render_html(case: dict, audit_rows: list[dict]) -> str:
     match_rows = ""
     narratives = ""
     for i, m in enumerate(_matches(case), 1):
-        missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "—"
+        missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "-"
         code = m.get("source_list_code") or m.get("category", "")
         prog = f" · {html.escape(m['program'])}" if m.get("program") else ""
         match_rows += (
@@ -258,11 +257,11 @@ def _render_html(case: dict, audit_rows: list[dict]) -> str:
         if d:
             res_label = _DISPOSITION_LABEL.get(d["disposition"], d["disposition"])
             narratives += (f"<p class='narr'><b>[{i}] Resolution:</b> {html.escape(res_label)} "
-                          f"— {html.escape(d['justification'])}</p>")
+                          f"- {html.escape(d['justification'])}</p>")
     if not match_rows:
         match_rows = "<tr><td colspan='6'>No matches returned. Subject is Clear.</td></tr>"
 
-    modules = ", ".join(case.get("modules") or []) if isinstance(case.get("modules"), list) else "—"
+    modules = ", ".join(case.get("modules") or []) if isinstance(case.get("modules"), list) else "-"
     signoff = "".join(
         f"<tr><td>{role}</td><td></td><td></td><td class='sig'></td><td></td></tr>"
         for role in ("Prepared by (Analyst)", "Reviewed by (MLRO)", "Approved by (Compliance Head)")
@@ -295,8 +294,8 @@ th{{background:var(--ink);color:#fff}} tbody tr:nth-child(even){{background:var(
   </svg>
   <div><div class="brand">KILALANIN COMPLIANCE SUITE</div>
     <div class="muted">Sanctions, PEP &amp; Adverse-Media Screening Report</div>
-    <div class="conf">CONFIDENTIAL — for authorised compliance use only</div></div>
-  <div class="cid">{html.escape(case.get('client_case_id') or '—')}
+    <div class="conf">CONFIDENTIAL - for authorised compliance use only</div></div>
+  <div class="cid">{html.escape(case.get('client_case_id') or '-')}
     <div class="muted">Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</div></div>
 </div>
 
@@ -306,8 +305,8 @@ th{{background:var(--ink);color:#fff}} tbody tr:nth-child(even){{background:var(
 
 <div class="grid2">
   <div><h3>Case Particulars</h3><table class="kv">
-    <tr><td class="k">Case ID</td><td>{html.escape(case.get('client_case_id') or '—')}</td></tr>
-    <tr><td class="k">Reference / Report ID</td><td>{html.escape(case.get('inquiry_ref') or '—')}</td></tr>
+    <tr><td class="k">Case ID</td><td>{html.escape(case.get('client_case_id') or '-')}</td></tr>
+    <tr><td class="k">Reference / Report ID</td><td>{html.escape(case.get('inquiry_ref') or '-')}</td></tr>
     <tr><td class="k">Escalation Flagged</td><td>{'Yes' if case.get('escalate') else 'No'}</td></tr>
     <tr><td class="k">Owner / Analyst</td><td>{html.escape(case['owner'])}</td></tr>
   </table></div>

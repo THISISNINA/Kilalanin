@@ -14,5 +14,5 @@ python-multipart>=0.0.9  # multipart file uploads (batch spreadsheet upload)
 openpyxl>=3.1          # native .xlsx batch parsing
 xlrd>=2.0              # legacy .xls batch parsing
 
-# Optional — only needed when REDIS_URL is set (horizontal-scale job store):
+# Optional - only needed when REDIS_URL is set (horizontal-scale job store):
 # redis>=5.0

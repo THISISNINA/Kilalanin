@@ -65,7 +65,7 @@ check("sanctions hit => not CLEAR", risky.level != "CLEAR")
 check("missing DOB forces escalation", risky.escalate is True)
 check("recommendation present, no auto-block/clear language leak", "proceed" in risky.recommendation.lower() or "review" in risky.recommendation.lower())
 
-print("\n[3b] Override matrix — designated-list matches are never diluted")
+print("\n[3b] Override matrix - designated-list matches are never diluted")
 from app.matching.risk import MatchResult  # noqa: E402
 
 assad_hit = MatchResult(

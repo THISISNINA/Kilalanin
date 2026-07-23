@@ -32,7 +32,7 @@ def verify(user: dict = Depends(require_active)):
     Deliberately not tenant-scoped: the hash chain is a single platform-wide sequence (each
     entry's hash covers the previous entry regardless of tenant), so a per-company "verify my
     slice" isn't cryptographically meaningful. The response exposes only {valid, checked,
-    broken_at, reason} — no row payloads/PII — so the residual cross-tenant leak is limited to
+    broken_at, reason} - no row payloads/PII - so the residual cross-tenant leak is limited to
     the platform's total audit-row count and whether the chain is intact; this endpoint backs a
     live case-detail feature for every tenant user (frontend/screening/screening.js), so it isn't
     restricted to Super Admins."""
@@ -48,8 +48,7 @@ class NoteIn(BaseModel):
 
 @router.post("/note", status_code=201)
 def add_note(body: NoteIn, user: dict = Depends(require_active)):
-    # Only "screening" (the default, and the only type the frontend sends) can be tenant-verified
-    # here; without this, a user from company B could pollute company A's case with a note.
+    # Only "screening" (the default, and the only type the frontend sends) can be tenant-verified here; without this, a user from company B could pollute company A's case with a note.
     if body.resource_type == "screening":
         case = db.get_screening(body.resource_id)
         if not case:

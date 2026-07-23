@@ -17,7 +17,7 @@ TIERS: dict[int, str] = {
 
 # ordered: the first matching substring wins, so more specific patterns come first
 _PATTERNS: list[tuple[str, int, str]] = [
-    # Tier 1 — global sanctions
+    # Tier 1 - global sanctions
     ("specially designated nationals", 1, "OFAC-SDN"),
     ("ofac sdn", 1, "OFAC-SDN"),
     ("sectoral sanctions", 1, "OFAC-SSI"),
@@ -47,7 +47,7 @@ _PATTERNS: list[tuple[str, int, str]] = [
     ("nz mfat", 1, "NZ-RUS"),
     ("singapore", 1, "SG-TFS"),
     ("uae targeted financial", 1, "UAE-TFS"),
-    # Tier 2 — export controls & restricted parties
+    # Tier 2 - export controls & restricted parties
     ("entity list", 2, "BIS-EL"),
     ("denied persons", 2, "BIS-DPL"),
     ("unverified list", 2, "BIS-UVL"),
@@ -62,7 +62,7 @@ _PATTERNS: list[tuple[str, int, str]] = [
     ("nuclear regulatory", 2, "NRC-EXPORT"),
     ("forced labor", 2, "CBP-UFLPA"),
     ("uflpa", 2, "CBP-UFLPA"),
-    # Tier 3 — terrorism lists (also matched by program keywords, see below)
+    # Tier 3 - terrorism lists (also matched by program keywords, see below)
     ("al-qaida", 3, "UN-ALQAIDA-ISIL"),
     ("isil", 3, "UN-ALQAIDA-ISIL"),
     ("terrorist asset", 3, "UK-TAFL"),
@@ -72,19 +72,19 @@ _PATTERNS: list[tuple[str, int, str]] = [
     ("qatar terror", 3, "QA-TERROR"),
     ("saudi terror", 3, "SA-TERROR"),
     ("bahrain terror", 3, "BH-TERROR"),
-    # Tier 4 — law enforcement / wanted persons
+    # Tier 4 - law enforcement / wanted persons
     ("europol", 4, "EUROPOL-WANTED"),
     ("fbi", 4, "FBI-WANTED"),
     ("nca", 4, "UK-NCA-WANTED"),
     ("dea", 4, "DEA-FUGITIVE"),
     ("secret service", 4, "USSS-WANTED"),
-    # Tier 5 — international debarment
+    # Tier 5 - international debarment
     ("world bank", 5, "WBG-DEBARRED"),
     ("african development bank", 5, "AFDB-DEBARRED"),
     ("asian development bank", 5, "ADB-DEBARRED"),
     ("inter-american development", 5, "IADB-DEBARRED"),
     ("ebrd", 5, "EBRD-DEBARRED"),
-    # Tier 6 — financial regulatory enforcement
+    # Tier 6 - financial regulatory enforcement
     ("sec enforcement", 6, "SEC-ENF"),
     ("sec ", 6, "SEC-ENF"),
     ("finra", 6, "FINRA-ENF"),
@@ -99,7 +99,7 @@ _PATTERNS: list[tuple[str, int, str]] = [
     ("consob", 6, "CONSOB-WARN"),
     ("dfsa", 6, "DFSA-ENF"),
     ("fsra", 6, "FSRA-ENF"),
-    # Tier 7 — corporate registries
+    # Tier 7 - corporate registries
     ("companies house", 7, "UK-CH"),
     ("acra", 7, "SG-ACRA"),
     ("asic", 7, "AU-ASIC"),
@@ -107,18 +107,18 @@ _PATTERNS: list[tuple[str, int, str]] = [
     ("ministry of economy", 7, "UAE-MOE"),
     ("companies registry", 7, "HK-CR"),
     ("business registr", 7, "US-SOS"),
-    # Tier 10 — crypto / VASP
+    # Tier 10 - crypto / VASP
     ("vara", 10, "VARA-VASP"),
     ("fintrac", 10, "FINTRAC-MSB"),
     ("cryptoasset register", 10, "FCA-CRYPTO"),
     ("austrac", 10, "AUSTRAC-DCE"),
     ("crypto wallet", 10, "OFAC-CRYPTO"),
     ("wallet address", 10, "OFAC-CRYPTO"),
-    # Tier 9 — adverse media
+    # Tier 9 - adverse media
     ("news api", 9, "ADVERSE-MEDIA"),
     ("gdelt", 9, "ADVERSE-MEDIA"),
     ("adverse media", 9, "ADVERSE-MEDIA"),
-    # Tier 8 — PEP
+    # Tier 8 - PEP
     ("government directory", 8, "PEP-GOV"),
     ("parliament", 8, "PEP-GOV"),
     ("wikipedia", 8, "PEP-GOV"),

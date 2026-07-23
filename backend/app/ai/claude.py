@@ -112,14 +112,12 @@ def _generate(system: str, user: str, *, max_tokens: int = 700, json_mode: bool 
                 )
                 return "".join(b.text for b in resp.content if b.type == "text").strip()
         except groq_llm.RateLimitError as exc:
-            # Distinct from the generic warning below: this is the expected, common failure
-            # mode of a free-tier key, not an outage — worth its own log signature so it's
-            # easy to tell apart from a real Groq/network fault when reading logs.
+            # Distinct from the generic warning below: this is the expected, common failure mode of a free-tier key, not an outage - worth its own log signature so it's easy to tell apart from a real Groq/network fault when reading logs.
             last_exc = exc
             log.warning("Groq rate limit reached, falling back to search + template screening (%s)", exc)
         except Exception as exc:  # noqa: BLE001
             last_exc = exc
-            log.warning("%s engine failed (%s) — trying next / fallback", eng, exc)
+            log.warning("%s engine failed (%s) - trying next / fallback", eng, exc)
     raise AIUnavailable(str(last_exc) if last_exc else "no engine configured")
 
 
@@ -147,7 +145,7 @@ SYSTEM_PROMPT = (
     "You are a compliance analyst assistant for an AML/CFT name-screening platform. "
     "You write concise, regulator-ready narratives for potential watchlist matches. "
     "You NEVER declare a definitive true match and you NEVER instruct the system to "
-    "auto-clear or auto-block — you prepare information for a human analyst's final "
+    "auto-clear or auto-block - you prepare information for a human analyst's final "
     "determination. Align language with FATF, US BSA/AML, EU AMLD 4/5/6, UK MLR, "
     "Australia AML/CTF and New Zealand AML/CFT expectations. Flag missing identifiers "
     "(date of birth, nationality, passport/national ID) as homonym risk and recommend "
@@ -287,7 +285,7 @@ def classify_media_batch(name: str, articles: list[dict]) -> list[dict]:
         return []
 
     listing = "\n".join(
-        f"{i}. {a.get('title','')} — {a.get('source','')}" for i, a in enumerate(articles)
+        f"{i}. {a.get('title','')} - {a.get('source','')}" for i, a in enumerate(articles)
     )
     system = (
         "You are an adverse-media screening classifier. For each news "
@@ -337,7 +335,7 @@ def classify_adverse_media(name: str, article_text: str) -> dict:
         log.warning("Adverse-media classification unavailable: %s", exc)
         return {
             "categories": [],
-            "summary": ("Local keyword screen only — automated AI classification "
+            "summary": ("Local keyword screen only - automated AI classification "
                         "unavailable; manual review recommended."),
         }
 

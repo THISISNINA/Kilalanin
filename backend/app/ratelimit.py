@@ -1,6 +1,4 @@
-# In-memory fixed-window rate limiting, keyed by (bucket, identity). Single-process only — same
-# constraint as demo.py's session registry; a multi-worker deployment needs a shared store (Redis)
-# for this to hold across processes, which is fine for now since DEMO_MODE itself requires one worker.
+# In-memory fixed-window rate limiting, keyed by (bucket, identity). Single-process only - same constraint as demo.py's session registry; a multi-worker deployment needs a shared store (Redis) for this to hold across processes, which is fine for now since DEMO_MODE itself requires one worker.
 
 from __future__ import annotations
 

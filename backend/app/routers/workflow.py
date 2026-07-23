@@ -36,7 +36,7 @@ def _tenant_case(case_id: str, user: dict) -> dict:
 
 
 def _require_hits(case: dict) -> None:
-    """A case with zero matches is Clear — it cannot be dispositioned or escalated.
+    """A case with zero matches is Clear - it cannot be dispositioned or escalated.
     This is the guard that prevents no-hit cases from being flagged 'Escalated'."""
     if (case.get("hit_count") or 0) == 0:
         raise HTTPException(
@@ -71,7 +71,7 @@ def set_disposition(case_id: str, body: DispositionIn, user: dict = Depends(requ
         disposition=body.disposition, justification=body.justification, analyst=user["name"],
     )
 
-    # §4 state machine: status is DERIVED from the hit collection — a case-level disposition (match_entity_id=None) bulk-closes every hit, a hit-level one closes only its own hit, and the case closes only once zero matches remain open.
+    # §4 state machine: status is DERIVED from the hit collection - a case-level disposition (match_entity_id=None) bulk-closes every hit, a hit-level one closes only its own hit, and the case closes only once zero matches remain open.
     resolution = db.screening_resolution(case_id)
     if body.match_entity_id is None:
         new_status = _STATUS_MAP[body.disposition]
@@ -136,7 +136,7 @@ class GoogleDispositionIn(BaseModel):
 @router.post("/v1/cases/{case_id}/google-disposition", status_code=201)
 def set_google_disposition(case_id: str, body: GoogleDispositionIn, user: dict = Depends(require_active)):
     """Advisory closure of a Google/open-source search result. Deliberately
-    does NOT call db.update_screening_status() — Google results are advisory
+    does NOT call db.update_screening_status() - Google results are advisory
     (CLAUDE.md §4 governs watchlist/sanctions/press/adverse-media hits only,
     resolved via /v1/cases/{id}/disposition, not this endpoint)."""
     _tenant_case(case_id, user)

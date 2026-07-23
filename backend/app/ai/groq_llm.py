@@ -1,6 +1,6 @@
 """Groq engine: OpenAI-compatible endpoint for Groq's hosted free tier (default model
 llama-3.1-8b-instant); fail-soft like local_llm.py so the caller always drops to the
-deterministic fallback narrative — including on HTTP 429 rate limits, which the free
+deterministic fallback narrative - including on HTTP 429 rate limits, which the free
 tier hits often and which callers log distinctly from other failures."""
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def _get_client():
 
 def groq_available() -> bool:
     """True if a Groq API key is configured. Unlike local_available(), this skips a live
-    network probe — Groq is a hosted service (not a daemon that's simply "not running"),
+    network probe - Groq is a hosted service (not a daemon that's simply "not running"),
     and probing would spend request quota against the free tier's rate limit for no
     benefit; real failures (429 or otherwise) surface per-call and are handled there."""
     if config.AI_ENGINE == "offline":
@@ -51,7 +51,7 @@ def groq_available() -> bool:
 def chat(system: str, user: str, *, max_tokens: int = 700, json_mode: bool = False,
          on_token=None) -> str:
     """Single-turn completion against Groq; raises on any failure (RateLimitError on 429,
-    or any other SDK/network error) so the caller can fall back. No retry here — retrying
+    or any other SDK/network error) so the caller can fall back. No retry here - retrying
     a rate-limited free-tier key just burns more of the same limit."""
     client = _get_client()
     if client is None:

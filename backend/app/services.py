@@ -70,7 +70,7 @@ def _cand_snapshot(cand: Candidate | None) -> dict:
 
 def _decrypt_or_missing(token: str | None, counter: dict[str, int] | None, source: str) -> str | None:
     """A field that won't decrypt under the active key is a missing identifier, not a reason to
-    drop the whole candidate — the name match (and every other identifier) is still meaningful.
+    drop the whole candidate - the name match (and every other identifier) is still meaningful.
     `counter` tallies these separately from genuinely malformed rows so the two failure modes
     aren't conflated in the screening's health reporting."""
     try:
@@ -119,7 +119,7 @@ def run_screening(
 ) -> dict:
     """Execute a full screening and (optionally) persist + audit it."""
     say = report or (lambda *_a, **_k: None)
-    # Single chokepoint for the demo quota — covers every persisting path (sync, async, batch); no-op outside a demo session.
+    # Single chokepoint for the demo quota - covers every persisting path (sync, async, batch); no-op outside a demo session.
     if persist:
         demo.enforce_screen_quota()
     settings = db.get_settings("default")
@@ -136,21 +136,19 @@ def run_screening(
     degraded_names: set[str] = set()
     if cached is not None:
         cached_matches, cand_meta, degraded_names = cached
-        # Hand out copies — nothing downstream may mutate the cached objects.
+        # Hand out copies - nothing downstream may mutate the cached objects.
         matches = [
             replace(m, matched_identifiers=list(m.matched_identifiers),
                     missing_identifiers=list(m.missing_identifiers))
             for m in cached_matches
         ]
-        say(f"⚡ Identical screening within 24h — reusing cached matches for "
+        say(f"⚡ Identical screening within 24h - reusing cached matches for "
             f"'{subject.full_name}'…", 25)
     else:
         say("⛓️ Loading watchlist records across enabled sources…", 10)
         ent_rows, names = db.load_candidates(None if tiers else modules, tiers=tiers)
-        # A malformed row from any one list must never halt the whole screening — skip it and report the degraded source.
-        # A field that merely fails to *decrypt* (stale key, not a bad row) never drops its
-        # candidate — see _decrypt_or_missing — so it's tallied separately in pii_failures and
-        # never reported as an "unavailable source" (the feed is fine; only the identifier is).
+        # A malformed row from any one list must never halt the whole screening - skip it and report the degraded source.
+        # A field that merely fails to *decrypt* (stale key, not a bad row) never drops its candidate - see _decrypt_or_missing - so it's tallied separately in pii_failures and never reported as an "unavailable source" (the feed is fine; only the identifier is).
         candidates = []
         degraded_sources: dict[str, int] = {}
         pii_failures: dict[str, int] = {}
@@ -216,7 +214,7 @@ def run_screening(
 
     case_id = db.next_case_id() if persist else "PREVIEW"
 
-    say(f"⚖️ Scoring risk — {len(assessment.matches)} hit(s), level {assessment.level}", 45)
+    say(f"⚖️ Scoring risk - {len(assessment.matches)} hit(s), level {assessment.level}", 45)
 
     match_payloads = []
     # Narrative generation (one local-LLM call per hit) is the slow part, so its progress is what the analyst actually waits on.
@@ -224,7 +222,7 @@ def run_screening(
     for n, m in enumerate(assessment.matches, start=1):
         narrative = None
         if with_narratives:
-            stage = f"✍️ Drafting dossier {n} / {len(assessment.matches)} — {m.matched_name}"
+            stage = f"✍️ Drafting dossier {n} / {len(assessment.matches)} - {m.matched_name}"
             pct = 45 + int(50 * n / total_m)
             # partial="" resets the UI's live-draft pane for this dossier.
             say(stage, pct, partial="")
@@ -239,7 +237,7 @@ def run_screening(
                         _last[0] = now
                         say(_stage, _pct, partial=text)
 
-            # One failed dossier must not abort the remaining matches — the hit still surfaces, just without its narrative.
+            # One failed dossier must not abort the remaining matches - the hit still surfaces, just without its narrative.
             try:
                 narrative = compliance_narrative(
                     subject.full_name,
@@ -252,10 +250,10 @@ def run_screening(
                     assessment.level, assessment.score,
                     on_token=on_token,
                 )
-                # The throttle may have swallowed the tail — push the final text.
+                # The throttle may have swallowed the tail - push the final text.
                 say(stage, pct, partial=narrative or "")
             except Exception:  # noqa: BLE001
-                say(f"⚠️ Dossier {n} unavailable ({m.source}) — continuing…",
+                say(f"⚠️ Dossier {n} unavailable ({m.source}) - continuing…",
                     45 + int(50 * n / total_m), partial="")
         match_payloads.append({
             "screening_id": case_id,

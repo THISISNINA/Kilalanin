@@ -1,7 +1,7 @@
 """
 Standalone verification of the 6 newly-implemented watchlist format parsers
 (dfat_xlsx, sema_xml, eu_xml, fr_json, nz_xlsx, seco_xml) against small
-hand-built sample payloads — no network, no database.
+hand-built sample payloads - no network, no database.
 
 Runs with no third-party dependencies beyond openpyxl (already a backend
 requirement for batch-upload parsing):  python3 backend/tests/test_new_parsers.py
@@ -134,10 +134,7 @@ check("eu_xml: entity classification mapped", umbrella["entity_type"] == "entity
 
 
 # ---------------------------------------------------------------------------
-# NOTE: fr_json and nz_xlsx fixtures below mirror the REAL live schemas (verified
-# against the actual gels-avoirs.dgtresor.gouv.fr JSON export and the actual NZ Police
-# .xlsx export), not a guessed shape — both parsers were validated against a live
-# download of each feed before this test file was written.
+# NOTE: fr_json and nz_xlsx fixtures below mirror the REAL live schemas (verified against the actual gels-avoirs.dgtresor.gouv.fr JSON export and the actual NZ Police .xlsx export), not a guessed shape - both parsers were validated against a live download of each feed before this test file was written.
 print("\n[4] France Trésor (fr_json)")
 import json  # noqa: E402
 
@@ -245,10 +242,7 @@ check("seco_xml: legal-entity mapped to entity", holdings["entity_type"] == "ent
 
 
 # ---------------------------------------------------------------------------
-# Real-world regression: SECO's own host has been observed returning an HTML
-# "list currently unavailable" interstitial instead of the XML export. The XML
-# parsers should fail with a clear, specific message rather than a cryptic
-# ElementTree parse error several hundred bytes into a malformed document.
+# Real-world regression: SECO's own host has been observed returning an HTML "list currently unavailable" interstitial instead of the XML export. The XML parsers should fail with a clear, specific message rather than a cryptic ElementTree parse error several hundred bytes into a malformed document.
 print("\n[7] HTML interstitial pages are rejected with a clear error, not a cryptic XML error")
 html_page = (
     b'<?xml version="1.0" encoding="UTF-8"?>\n'

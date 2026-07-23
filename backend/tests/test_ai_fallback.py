@@ -4,7 +4,7 @@ Pre-launch sanity check: AI engine fallback resiliency (Groq 429 -> offline).
 Runs with no third-party dependencies beyond what's already in requirements.txt:
   python3 backend/tests/test_ai_fallback.py
 
-Simulates a Groq HTTP 429 (free-tier rate limit — the single most common failure
+Simulates a Groq HTTP 429 (free-tier rate limit - the single most common failure
 mode in production) and verifies:
   1. compliance_narrative() still returns a usable, non-empty narrative.
   2. ai_search_intelligence() still returns the full dossier schema
@@ -12,7 +12,7 @@ mode in production) and verifies:
      engine == "offline-fallback", and the caller-supplied matches/articles
      counts are reflected in the offline summary (nothing silently dropped).
   3. A full all-engines-down chain (Groq 429, local down, Claude unkeyed)
-     degrades the same way — the caller never sees a raw exception.
+     degrades the same way - the caller never sees a raw exception.
   4. GROQ_API_KEY / ANTHROPIC_API_KEY never appear in anything logged during
      the failure path.
 """

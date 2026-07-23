@@ -130,7 +130,7 @@
     const cls = state === "match" ? "frow--match" : state === "missing" ? "frow--missing" : "";
     return `<div class="frow ${cls}">
         <span class="frow__k">${esc(label)}</span>
-        <span class="frow__v">${esc(matchVal != null && matchVal !== "" ? matchVal : subjectVal || "—")}</span>
+        <span class="frow__v">${esc(matchVal != null && matchVal !== "" ? matchVal : subjectVal || "-")}</span>
       </div>`;
   }
 
@@ -142,10 +142,10 @@
       .map((key) => {
         const sVal = subject[key];
         const state = matched.has(key) ? "match" : missing.has(key) ? "missing" : "plain";
-        const shown = missing.has(key) ? "missing on record" : sVal || "—";
+        const shown = missing.has(key) ? "missing on record" : sVal || "-";
         return `<div class="frow ${state === "match" ? "frow--match" : state === "missing" ? "frow--missing" : ""}">
             <span class="frow__k">${esc(IDENT_LABELS[key])}</span>
-            <span class="frow__v">${esc(state === "missing" ? shown : sVal || "—")}</span>
+            <span class="frow__v">${esc(state === "missing" ? shown : sVal || "-")}</span>
           </div>`;
       })
       .join("");
@@ -165,10 +165,10 @@
           <div class="compare__col">
             <div class="compare__h">Watchlist match · ${esc(m.source)}</div>
             ${compareRow("Name", "", m.matched_name, "match")}
-            ${compareRow("List / program", "", m.program || "—", "plain")}
-            ${compareRow("Reference", "", m.listing_ref || "—", "plain")}
+            ${compareRow("List / program", "", m.program || "-", "plain")}
+            ${compareRow("Reference", "", m.listing_ref || "-", "plain")}
             ${(m.missing_identifiers || [])
-              .map((k) => `<div class="frow frow--missing"><span class="frow__k">${esc(IDENT_LABELS[k] || k)}</span><span class="frow__v">missing — request to confirm</span></div>`)
+              .map((k) => `<div class="frow frow--missing"><span class="frow__k">${esc(IDENT_LABELS[k] || k)}</span><span class="frow__v">missing - request to confirm</span></div>`)
               .join("")}
           </div>
         </div>
@@ -191,7 +191,7 @@
       })
       .join("");
     return `<div class="lineage">
-        <div class="lineage__h">Source lineage — matched identities across lists (no records blended)</div>
+        <div class="lineage__h">Source lineage - matched identities across lists (no records blended)</div>
         ${rows}</div>`;
   }
 
@@ -283,7 +283,7 @@
     container.innerHTML = `<p><span class="spinner"></span>Screening against sanctions, PEP, criminal, adverse-media & regulatory sources…</p>`;
   }
   function renderError(container, err) {
-    const msg = err.status === 401 ? "Session expired — please log in again." : err.message;
+    const msg = err.status === 401 ? "Session expired - please log in again." : err.message;
     container.innerHTML = `<div class="error-box"><strong>Screening failed.</strong> ${esc(msg)}</div>`;
   }
 
@@ -547,7 +547,7 @@
       <textarea id="dispNote" placeholder="Compliance justification (required)…"></textarea>
       <label class="toggle" style="margin-top:10px">
         <input type="checkbox" id="wlToggle" />
-        <span>Good-Guy whitelist — permanently suppress future alerts for this subject</span>
+        <span>Good-Guy whitelist - permanently suppress future alerts for this subject</span>
       </label>
       <div class="res-actions">
         <button class="btn btn--primary" id="saveDisp" style="width:auto">Save disposition</button>

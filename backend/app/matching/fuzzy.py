@@ -1,4 +1,4 @@
-# Fuzzy name-matching primitives, pure stdlib so the matching core is unit-testable in isolation from the web layer. Scores only — never auto-clears or auto-blocks.
+# Fuzzy name-matching primitives, pure stdlib so the matching core is unit-testable in isolation from the web layer. Scores only - never auto-clears or auto-blocks.
 
 from __future__ import annotations
 
@@ -22,14 +22,7 @@ _ENTITY_NOISE = {
     "trading", "holdings", "group", "international", "intl",
 }
 
-# The Arabic definite article ("al-") is romanised inconsistently across sanctions lists
-# and news sources (al-, el-, ad-, ash-, ...) depending on the sun-letter it precedes.
-# Left in as an ordinary token, an unmatched "Al" vs "El" pair (~0.67 similarity, below
-# the token-match floor) drags the Dice score down even when the given name and surname
-# both match strongly — e.g. "Muammar Al-Qadafi" vs "Moammar El-Gadhafi" scored 0.588
-# (a MISS at the 0.85 fuzzy threshold) though "Muammar"~"Moammar" (0.91) and
-# "Qadafi"~"Gadhafi" (0.85) both cleared it individually. Always stripped, on both sides
-# of an individual or entity comparison, the same way corporate suffixes are.
+# The Arabic definite article ("al-") is romanised inconsistently across sanctions lists and news sources (al-, el-, ad-, ash-, ...) depending on the sun-letter it precedes. Left in as an ordinary token, an unmatched "Al" vs "El" pair (~0.67 similarity, below the token-match floor) drags the Dice score down even when the given name and surname both match strongly - e.g. "Muammar Al-Qadafi" vs "Moammar El-Gadhafi" scored 0.588 (a MISS at the 0.85 fuzzy threshold) though "Muammar"~"Moammar" (0.91) and "Qadafi"~"Gadhafi" (0.85) both cleared it individually. Always stripped, on both sides of an individual or entity comparison, the same way corporate suffixes are.
 _TRANSLITERATION_PARTICLES = {"al", "el", "ad", "ash", "adh", "ath"}
 
 
@@ -123,7 +116,7 @@ def jaro(a: str, b: str) -> float:
 
 
 def jaro_winkler(a: str, b: str, *, prefix_weight: float = 0.1) -> float:
-    """Jaro-Winkler similarity — boosts scores for a shared prefix."""
+    """Jaro-Winkler similarity - boosts scores for a shared prefix."""
     base = jaro(a, b)
     prefix = 0
     for ca, cb in zip(a, b):
@@ -134,7 +127,7 @@ def jaro_winkler(a: str, b: str, *, prefix_weight: float = 0.1) -> float:
 
 
 def token_sort_ratio(a: str, b: str) -> float:
-    """Order-independent comparison — matches 'Juan Dela Cruz' vs 'Cruz Juan Dela'."""
+    """Order-independent comparison - matches 'Juan Dela Cruz' vs 'Cruz Juan Dela'."""
     a_sorted = " ".join(sorted(a.split()))
     b_sorted = " ".join(sorted(b.split()))
     return jaro_winkler(a_sorted, b_sorted)

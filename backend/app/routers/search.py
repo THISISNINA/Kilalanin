@@ -25,9 +25,7 @@ router = APIRouter(prefix="/v1/search", tags=["intelligence"])
 
 
 def _throttle_search(user: dict) -> None:
-    # Per-account: an authenticated session (or a leaked token) must not be able to spam
-    # these tabs to burn NEWS_API_KEY quota or the AI engine's rate limit, same rationale
-    # as the login throttle in auth.py / the screening throttle in screen.py.
+    # Per-account: an authenticated session (or a leaked token) must not be able to spam these tabs to burn NEWS_API_KEY quota or the AI engine's rate limit, same rationale as the login throttle in auth.py / the screening throttle in screen.py.
     try:
         ratelimit.check("search:acct", user["email"],
                         config.SEARCH_RATE_LIMIT_PER_ACCOUNT, config.SEARCH_RATE_LIMIT_WINDOW)

@@ -41,7 +41,7 @@ def _clean(text: str) -> str:
 
 
 def _mock(name: str, limit: int) -> list[dict]:
-    """Deterministic placeholder results for offline demos — adverse-media flavored, matching the live query bias."""
+    """Deterministic placeholder results for offline demos - adverse-media flavored, matching the live query bias."""
     seeds = [
         ("{n} referenced in regulatory enforcement roundup", "Compliance Wire", "compliancewire.example",
          "A sector enforcement digest references {n} in passing; no direct allegation is made in the source."),
@@ -77,7 +77,7 @@ def google_search(name: str, *, limit: int = 8, timeout: int = 15) -> dict:
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
             root = ET.fromstring(resp.read())
     except Exception as exc:  # noqa: BLE001
-        log.info("Web search offline (%s) — serving mock results", exc)
+        log.info("Web search offline (%s) - serving mock results", exc)
         return {"query": name, "results": _mock(name, limit), "live": False}
 
     results = []
@@ -89,7 +89,7 @@ def google_search(name: str, *, limit: int = 8, timeout: int = 15) -> dict:
         src_el = it.find("{*}source")
         source = (src_el.text.strip() if src_el is not None and src_el.text else _domain(link) or "News")
         dom = _domain(link)
-        # Google News RSS links are redirect stubs on news.google.com — surface the actual publisher instead
+        # Google News RSS links are redirect stubs on news.google.com - surface the actual publisher instead
         if dom in ("", "news.google.com"):
             src_url = src_el.get("url") if src_el is not None else None
             dom = _domain(src_url) if src_url else source

@@ -1,4 +1,4 @@
-"""Multi-process (not threaded) verification of SQLite write serialization + cache invalidation — threads would share process-local locks and pass while production burned; each process here stands in for one uvicorn worker."""
+"""Multi-process (not threaded) verification of SQLite write serialization + cache invalidation - threads would share process-local locks and pass while production burned; each process here stands in for one uvicorn worker."""
 
 import multiprocessing as mp
 import os
@@ -35,7 +35,7 @@ def check(name, cond):
 # Worker bodies must be top-level and picklable, as `spawn` requires; each runs in its own process.
 
 def _append_legacy(worker_id, count, barrier, out_q):
-    """Control replica of the PRE-FIX append_audit (tail read outside any txn) — proves the race is real, so the fixed version's test isn't vacuous."""
+    """Control replica of the PRE-FIX append_audit (tail read outside any txn) - proves the race is real, so the fixed version's test isn't vacuous."""
     errors = []
     barrier.wait()
     for i in range(count):
@@ -112,7 +112,7 @@ def _cache_node(company_id, ready_q, go_evt, result_q):
 
 
 def _publisher(company_id, done_q):
-    """A different process suspends the tenant — the worker that served the admin."""
+    """A different process suspends the tenant - the worker that served the admin."""
     db.set_company_status(company_id, "suspended")
     done_q.put(True)
 
@@ -122,7 +122,7 @@ def _cold_start(db_path, barrier, out_q):
 
     Regression test for a crash that only ever appears here. Converting a fresh
     database to WAL needs an exclusive lock, and SQLite does not run the busy
-    handler for it — so when workers cold-start together, the ones that lose the
+    handler for it - so when workers cold-start together, the ones that lose the
     race used to die instantly on `PRAGMA journal_mode=WAL` with "database is
     locked", regardless of busy_timeout. Every test above this one passes on an
     already-converted database and cannot see it.
@@ -279,7 +279,7 @@ def main():
     check("3 nodes each cached status='active' independently",
           all(w == ("active", "active") for w in warmed))
 
-    # A FOURTH process suspends the tenant — the worker that served the admin.
+    # A FOURTH process suspends the tenant - the worker that served the admin.
     done_q = mp.Queue()
     pub = mp.Process(target=_publisher, args=(cid, done_q))
     pub.start()
@@ -308,7 +308,7 @@ def main():
     db.company_status(cid)
     check("status is cached before the event", cache._tenant_status.get(cid) == "active")
 
-    # Publish out-of-band, as another process would — do NOT touch this cache.
+    # Publish out-of-band, as another process would - do NOT touch this cache.
     with db.writer() as conn:
         invalidation.publish(conn, invalidation.TENANT_STATUS, cid)
 

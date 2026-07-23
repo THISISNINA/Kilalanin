@@ -43,7 +43,7 @@ def issue_token(email: str, display_name: str, role: str,
                 company_id: str | None = None, status: str = "active",
                 is_system_admin: bool = False,
                 extra: dict | None = None) -> str:
-    # extra merges additional claims (cannot override reserved ones) — used for the demo session id that binds a token to one workspace
+    # extra merges additional claims (cannot override reserved ones) - used for the demo session id that binds a token to one workspace
     header = {"alg": "HS256", "typ": "JWT"}
     now = int(time.time())
     payload = dict(extra or {})

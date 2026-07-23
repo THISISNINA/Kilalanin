@@ -15,11 +15,7 @@ from . import config
 
 log = logging.getLogger("kilalanin.demo")
 
-# Tables recreated (empty) per session; keep in sync with schema.sql when a new tenant-scoped table is added.
-# `counters` must be here too: next_case_id()/next_system_id() resolve the bare table name
-# through SQLite's schema search path, and without a session-local `main.counters`, writes
-# would silently fall through to the ATTACHed `basedb.counters` — leaking a demo session's
-# id-sequence increments onto the real on-disk database.
+# Tables recreated (empty) per session; keep in sync with schema.sql when a new tenant-scoped table is added. `counters` must be here too: next_case_id()/next_system_id() resolve the bare table name through SQLite's schema search path, and without a session-local `main.counters`, writes would silently fall through to the ATTACHed `basedb.counters` - leaking a demo session's id-sequence increments onto the real on-disk database.
 SESSION_TABLES = (
     "companies", "users", "settings", "whitelist", "screenings", "matches",
     "dispositions", "monitoring", "audit_log", "cache_invalidations", "counters",
@@ -65,9 +61,7 @@ _SESSIONS: dict[str, _Session] = {}
 _REG_LOCK = threading.Lock()
 _last_sweep = 0.0
 
-# Caps how many *new* workspaces one IP can mint in a rolling window. Per-session quota alone is
-# bypassable in two clicks (log out, log back in for a fresh session) since every login mints a
-# brand-new sid with a fresh screening count; this bounds that loop without needing real identity.
+# Caps how many *new* workspaces one IP can mint in a rolling window. Per-session quota alone is bypassable in two clicks (log out, log back in for a fresh session) since every login mints a brand-new sid with a fresh screening count; this bounds that loop without needing real identity.
 _IP_SESSIONS: dict[str, list[float]] = {}
 
 
@@ -92,7 +86,7 @@ class _ConnProxy:
         finally:
             self._lock.release()
 
-    def __getattr__(self, name):  # noqa: ANN001, ANN204 — pure delegation
+    def __getattr__(self, name):  # noqa: ANN001, ANN204 - pure delegation
         return getattr(object.__getattribute__(self, "_conn"), name)
 
     def __setattr__(self, name, value) -> None:  # noqa: ANN001
@@ -103,7 +97,7 @@ def current_session_id() -> str | None:
     return _CURRENT_SID.get()
 
 
-def set_current(sid: str | None):  # noqa: ANN201 — contextvars.Token
+def set_current(sid: str | None):  # noqa: ANN201 - contextvars.Token
     return _CURRENT_SID.set(sid)
 
 
@@ -146,7 +140,7 @@ def _build_workspace(conn: sqlite3.Connection, company_id: str, email: str) -> N
         "INSERT INTO companies (id, name, code, admin_email, status) VALUES (?,?,?,?, 'active')",
         (company_id, DEMO_COMPANY_NAME, company_id, email),
     )
-    # password_hash '!' can never verify — demo auth happens against the environment credentials in auth.py, never against this row.
+    # password_hash '!' can never verify - demo auth happens against the environment credentials in auth.py, never against this row.
     conn.execute(
         """INSERT INTO users (email, display_name, company, company_id, status,
                               password_hash, role)
@@ -292,7 +286,7 @@ def _screens_used(sess: _Session) -> int:
 
 def remaining_screens() -> int | None:
     """Screenings left in the current demo session; None outside demo context, and also None
-    for an unlimited session — both mean "nothing to enforce" to every caller of this function
+    for an unlimited session - both mean "nothing to enforce" to every caller of this function
     (enforce_screen_quota, batch._reject_over_demo_quota), so no separate branch is needed there."""
     sid = _CURRENT_SID.get()
     if sid is None:
@@ -313,6 +307,6 @@ def enforce_screen_quota(adding: int = 1) -> None:
         return
     if adding > remaining:
         raise DemoQuotaExceeded(
-            f"Demo limit reached — this session has used its "
+            f"Demo limit reached - this session has used its "
             f"{config.DEMO_SCREEN_LIMIT} screenings. Sign up for full, unlimited access."
         )

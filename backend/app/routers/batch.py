@@ -1,5 +1,5 @@
 """
-Batch screening — upload, parse and screen a roster.
+Batch screening - upload, parse and screen a roster.
 
   POST /v1/screen/batch/parse   – parse an uploaded CSV/XLSX/XLS into records
   POST /v1/screen/batch         – screen a chunk synchronously (small chunks)
@@ -9,12 +9,12 @@ Batch screening — upload, parse and screen a roster.
 GUARDRAILS
 A batch upload is the one endpoint where a single request can ask the box to do
 unbounded work, so it is bounded on three axes:
-  * bytes     — the upload is read in chunks and abandoned the moment it crosses
+  * bytes     - the upload is read in chunks and abandoned the moment it crosses
                 BATCH_MAX_UPLOAD_BYTES, so an oversized file is never fully
                 resident in RAM (`await file.read()` would defeat the check by
                 buffering the whole body *before* the size test runs);
-  * rows      — BATCH_MAX_ROWS, rejected not truncated (see ingestion.spreadsheet);
-  * concurrency — screening runs on the bounded worker pool, so a big roster
+  * rows      - BATCH_MAX_ROWS, rejected not truncated (see ingestion.spreadsheet);
+  * concurrency - screening runs on the bounded worker pool, so a big roster
                 queues instead of spawning a thread per row and starving other
                 tenants' interactive screens.
 """
@@ -48,7 +48,7 @@ async def _read_capped(file: UploadFile, limit: int) -> bytes:
 
     Streaming matters here: `await file.read()` materialises the entire body
     first, so a 500 MB upload would already have cost 500 MB of RAM by the time
-    a size check could reject it — exactly the OOM this guard exists to prevent.
+    a size check could reject it - exactly the OOM this guard exists to prevent.
     """
     buf = bytearray()
     while True:

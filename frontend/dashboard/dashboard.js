@@ -29,7 +29,7 @@
       data = await API.getAnalytics(period);
     } catch (err) {
       const box = $("#kpiError");
-      box.textContent = err.status === 401 ? "Session expired — please log in again." : "Could not load analytics: " + err.message;
+      box.textContent = err.status === 401 ? "Session expired - please log in again." : "Could not load analytics: " + err.message;
       box.classList.remove("is-hidden");
       return;
     }
@@ -64,8 +64,8 @@
     $("#hCache").textContent = fmt(sh.entity_cache_size) + " entities";
     const pill = $("#hPill");
     const stale = !sh.last_successful_sync || (Date.now() - new Date(sh.last_successful_sync).getTime()) > 26 * 3600000;
-    if (!sh.last_successful_sync) { pill.textContent = "No sync recorded — using seed/existing cache"; pill.className = "health__pill warn"; }
-    else if (stale) { pill.textContent = "Last sync > 24h ago — check ingestion worker"; pill.className = "health__pill warn"; }
+    if (!sh.last_successful_sync) { pill.textContent = "No sync recorded - using seed/existing cache"; pill.className = "health__pill warn"; }
+    else if (stale) { pill.textContent = "Last sync > 24h ago - check ingestion worker"; pill.className = "health__pill warn"; }
     else { pill.textContent = "Daily sync healthy"; pill.className = "health__pill ok"; }
 
     const rows = (sh.sources || [])
@@ -75,7 +75,7 @@
           <td>${fmt(s.records)}</td><td class="muted">${esc((s.finished_at || "").slice(0, 19))}</td></tr>`;
       })
       .join("");
-    $("#sourceRows").innerHTML = rows || '<tr><td colspan="4" class="muted">No ingestion runs yet — run the daily worker or bootstrap.</td></tr>';
+    $("#sourceRows").innerHTML = rows || '<tr><td colspan="4" class="muted">No ingestion runs yet - run the daily worker or bootstrap.</td></tr>';
   }
 
   document.querySelectorAll("#periodFilter button").forEach((b) => {

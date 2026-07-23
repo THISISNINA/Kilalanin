@@ -1,11 +1,9 @@
-// Centralized route guard. Load in <head>, immediately after api-client.js, before
-// any other script and before <body> is parsed — that ordering is what makes the
-// FOUC-safe hide/reveal below actually block first paint of protected content.
+// Centralized route guard. Load in <head>, immediately after api-client.js, before any other script and before <body> is parsed - that ordering is what makes the FOUC-safe hide/reveal below actually block first paint of protected content.
 //
 // Page classification is set via a data attribute on this script's own tag:
-//   data-mode="public"         login/landing — bounces an already-authenticated visitor to their console
-//   data-mode="system-admin"   system_admin.html — requires is_system_admin, else -> dashboard
-//   (omitted)                  default "protected" — requires a verified session, else -> login
+//   data-mode="public"         login/landing - bounces an already-authenticated visitor to their console
+//   data-mode="system-admin"   system_admin.html - requires is_system_admin, else -> dashboard
+//   (omitted)                  default "protected" - requires a verified session, else -> login
 (function () {
   "use strict";
 
@@ -29,8 +27,7 @@
   function verify() {
     var API = window.KilalaninAPI;
     if (!API) {
-      // api-client.js failed to load: fail open on public pages (nothing to protect),
-      // fail closed everywhere else (can't verify -> treat as unauthenticated).
+      // api-client.js failed to load: fail open on public pages (nothing to protect), fail closed everywhere else (can't verify -> treat as unauthenticated).
       if (mode === "public") reveal();
       else redirect(LOGIN_URL);
       return;
@@ -68,9 +65,7 @@
 
   verify();
 
-  // Bfcache guard: back/forward navigation can restore this page (DOM already revealed)
-  // straight from memory without re-running the script, e.g. hitting Back right after
-  // logging out. Re-hide and re-verify whenever that happens.
+  // Bfcache guard: back/forward navigation can restore this page (DOM already revealed) straight from memory without re-running the script, e.g. hitting Back right after logging out. Re-hide and re-verify whenever that happens.
   window.addEventListener("pageshow", function (e) {
     if (e.persisted) {
       root.style.display = "none";

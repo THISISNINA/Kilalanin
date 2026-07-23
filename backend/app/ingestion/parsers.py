@@ -245,13 +245,13 @@ def _pick(d: dict, *keys: str):
 
 
 def _reject_html_payload(raw: bytes) -> None:
-    """Raise a clear error if a feed served an HTML page instead of its expected XML —
-    a WAF interstitial, login wall, or "service unavailable" notice — so the recorded
+    """Raise a clear error if a feed served an HTML page instead of its expected XML -
+    a WAF interstitial, login wall, or "service unavailable" notice - so the recorded
     failure reads as an access problem rather than a cryptic XML-parser error."""
     head = raw[:2048].lower()
     if b"<!doctype html" in head or b"<html" in head:
         raise ValueError(
-            "received an HTML page instead of XML — the host is most likely showing a "
+            "received an HTML page instead of XML - the host is most likely showing a "
             "maintenance/interstitial page rather than serving the feed"
         )
 
@@ -395,7 +395,7 @@ def parse_fr_json(raw: bytes) -> list[dict]:
     """France Trésor gels-avoirs consolidated publication (.json). Real schema is
     `Publications.PublicationDetail[]`, each a `Nature` ("Personne physique"/"Personne
     morale"/"Navire") plus a `RegistreDetail` array of {TypeChamp, Valeur[]} pairs rather
-    than fixed columns — `Valeur` entries are grouped by TypeChamp before field lookup."""
+    than fixed columns - `Valeur` entries are grouped by TypeChamp before field lookup."""
     data = json.loads(raw)
     details = ((data.get("Publications") or {}).get("PublicationDetail") or []) if isinstance(data, dict) else []
 
@@ -473,7 +473,7 @@ def _nz_date(v) -> str | None:
 def _parse_nz_sheet(ws, *, id_prefix: str, entity_type: str, name_fn, dob_col: str | None,
                      nat_col: str | None, remarks_col: str | None) -> list[dict]:
     """Group an Individuals/Organisations sheet's rows by their shared
-    Sanctions_List_Permanent_Reference_Number — NZ publishes one row per name variant
+    Sanctions_List_Permanent_Reference_Number - NZ publishes one row per name variant
     (primary + AKAs), all pointing at the same underlying UN listing."""
     header: list[str] | None = None
     groups: dict[str, dict] = {}
@@ -510,7 +510,7 @@ def _parse_nz_sheet(ws, *, id_prefix: str, entity_type: str, name_fn, dob_col: s
 
 
 def parse_nz_xlsx(raw: bytes) -> list[dict]:
-    """New Zealand Police Designated Terrorist Entities list (.xlsx — replaced the
+    """New Zealand Police Designated Terrorist Entities list (.xlsx - replaced the
     legacy CSV export). Separate 'Individuals' and 'Organisations' sheets; each is
     grouped by reference via `_parse_nz_sheet`."""
     import openpyxl

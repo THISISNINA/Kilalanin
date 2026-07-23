@@ -19,8 +19,7 @@ from .sources import BULK_SOURCES, Source
 log = logging.getLogger("kilalanin.ingest")
 
 _UA = {
-    # Honest, identifying UA (no browser-spoofing) so a government host's logs can see
-    # exactly what's polling it and why — good citizenship for public open-data feeds.
+    # Honest, identifying UA (no browser-spoofing) so a government host's logs can see exactly what's polling it and why - good citizenship for public open-data feeds.
     "User-Agent": "Kilalanin-Compliance-Screening/1.0 (+AML/KYC watchlist ingestion)",
     "Accept": "*/*",
 }
@@ -102,7 +101,7 @@ def ingest_source(src: Source) -> dict:
     started = _now()
     parser = REGISTRY.get(src.fmt)
     if parser is None:
-        msg = f"NO_PARSER_REGISTERED: format '{src.fmt}' has no parser — source registered, cache untouched."
+        msg = f"NO_PARSER_REGISTERED: format '{src.fmt}' has no parser - source registered, cache untouched."
         log.warning("[%s] %s", src.name, msg)
         db.record_ingestion(src.name, "partial", 0, msg, started, _now())
         return {"source": src.name, "status": "partial", "records": 0}
@@ -135,29 +134,28 @@ def ingest_source(src: Source) -> dict:
             failure, kind = exc, "parse"
         if attempt < attempts:
             delay = config.INGEST_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
-            log.warning("[%s] %s failed (attempt %d/%d) — retrying in %.0fs: %s",
+            log.warning("[%s] %s failed (attempt %d/%d) - retrying in %.0fs: %s",
                         src.name, kind, attempt, attempts, delay, failure)
             time.sleep(delay)
     else:
         msg = f"SYNC ERROR: {kind} failed after {attempts} attempts: {failure}"
-        log.warning("[%s] %s — cache preserved", src.name, msg)
+        log.warning("[%s] %s - cache preserved", src.name, msg)
         db.record_ingestion(src.name, "error", 0, msg, started, _now())
         return {"source": src.name, "status": "error", "records": 0, "preserved": True,
                 "error": str(failure), "attempts": attempts}
 
     if not_modified:
-        # Conditional GET came back 304 — upstream confirmed nothing changed, so the
-        # existing cache is already current; no parse/delta work is needed this cycle.
+        # Conditional GET came back 304 - upstream confirmed nothing changed, so the existing cache is already current; no parse/delta work is needed this cycle.
         records = len(db.source_hashes(src.name))
         db.record_ingestion(src.name, "ok", records,
-                            "Not modified since last sync (HTTP 304) — cache already current.",
+                            "Not modified since last sync (HTTP 304) - cache already current.",
                             started, _now())
         return {"source": src.name, "status": "ok", "records": records, "not_modified": True}
 
     # Suspicious-shrink guard: a populated source that suddenly collapses is almost always a truncated/failed download, not a mass delisting.
     prev = len(db.source_hashes(src.name))
     if prev > 100 and len(rows) < prev * config.SUSPICIOUS_SHRINK_RATIO:
-        msg = f"refused: {len(rows)} rows vs {prev} stored (<{config.SUSPICIOUS_SHRINK_RATIO:.0%}) — cache preserved."
+        msg = f"refused: {len(rows)} rows vs {prev} stored (<{config.SUSPICIOUS_SHRINK_RATIO:.0%}) - cache preserved."
         log.error("[%s] %s", src.name, msg)
         db.record_ingestion(src.name, "error", len(rows), msg, started, _now())
         return {"source": src.name, "status": "skipped", "records": len(rows), "preserved": True}

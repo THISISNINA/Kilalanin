@@ -26,7 +26,7 @@ SANCTIONS_SOURCES: list[Source] = [
            "https://scsanctions.un.org/resources/xml/en/consolidated.xml", "un_xml", "UN"),
     Source("uk_ofsi", "UK Sanctions List (OFSI)", "SANCTIONS",
            "https://ofsistorage.blob.core.windows.net/publishlive/2022format/ConList.csv", "ofsi_csv", "GB"),
-    # US CSL aggregates BIS Entity List, Denied Persons, Unverified List AND re-exports EU/UN/UK/OFAC — broad coverage in one reachable feed.
+    # US CSL aggregates BIS Entity List, Denied Persons, Unverified List AND re-exports EU/UN/UK/OFAC - broad coverage in one reachable feed.
     Source("us_csl", "US Consolidated Screening List", "SANCTIONS",
            "https://data.trade.gov/downloadable_consolidated_screening_list/v1/consolidated.json", "csl_json", "US"),
     # EU direct feed is token-gated (403 for anonymous); coverage comes via CSL.
@@ -40,11 +40,7 @@ SANCTIONS_SOURCES: list[Source] = [
            "https://www.international.gc.ca/world-monde/assets/office_docs/international_relations-relations_internationales/sanctions/sema-lmes.xml", "sema_xml", "CA"),
     Source("au_dfat", "Australia DFAT", "SANCTIONS",
            "https://www.dfat.gov.au/sites/default/files/regulation8_consolidated.xlsx", "dfat_xlsx", "AU"),
-    # NZ Police retired the stable un-dated CSV in favour of a dated .xlsx (filename changes
-    # on every republish, e.g. "designated-entities-14-july-2026.xlsx") with no stable-URL
-    # alias — this needs bumping to the current filename from
-    # https://police.govt.nz/about-us/publication/designated-terrorist-entities when sync
-    # starts 404ing again.
+    # NZ Police retired the stable un-dated CSV in favour of a dated .xlsx (filename changes on every republish, e.g. "designated-entities-14-july-2026.xlsx") with no stable-URL alias - this needs bumping to the current filename from https://police.govt.nz/about-us/publication/designated-terrorist-entities when sync starts 404ing again.
     Source("nz_mfat", "New Zealand MFAT", "SANCTIONS",
            "https://www.police.govt.nz/sites/default/files/publications/designated-entities-14-july-2026.xlsx",
            "nz_xlsx", "NZ"),

@@ -8,9 +8,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Dev convenience only: fills os.environ from backend/.env for anything not already set, so a
-# real deployment env (SnapDeploy, Docker, etc.) always wins over a stray checked-out .env file.
-# No-op if the file doesn't exist — production containers don't ship one.
+# Dev convenience only: fills os.environ from backend/.env for anything not already set, so a real deployment env (SnapDeploy, Docker, etc.) always wins over a stray checked-out .env file. No-op if the file doesn't exist - production containers don't ship one.
 try:
     from dotenv import load_dotenv  # type: ignore
     load_dotenv(BASE_DIR / ".env", override=False)
@@ -46,7 +44,7 @@ DEV_SYSADMIN_PASSWORD = "ChangeMe-Sys-123!"
 JWT_SECRET = os.environ.get("KILALA_JWT_SECRET", DEV_JWT_SECRET)
 JWT_TTL_SECONDS = int(os.environ.get("KILALA_JWT_TTL", "28800"))  # 8h
 
-# Bootstraps the platform Super Admin on first boot; use a real TLD — pydantic EmailStr rejects .local and would 422 the login.
+# Bootstraps the platform Super Admin on first boot; use a real TLD - pydantic EmailStr rejects .local and would 422 the login.
 SYSTEM_ADMIN_EMAIL = os.environ.get("KILALA_SYSADMIN_EMAIL", "sysadmin@kilalanin.io")
 SYSTEM_ADMIN_PASSWORD = os.environ.get("KILALA_SYSADMIN_PASSWORD", DEV_SYSADMIN_PASSWORD)
 SYSTEM_ADMIN_NAME = os.environ.get("KILALA_SYSADMIN_NAME", "System Administrator")
@@ -56,16 +54,13 @@ SYSADMIN_PASSWORD_MIN_LENGTH = int(os.environ.get("KILALA_SYSADMIN_PW_MIN", "12"
 DEMO_MODE = os.environ.get("KILALA_DEMO_MODE", "0") == "1"
 DEMO_EMAIL = os.environ.get("DEMO_EMAIL") or os.environ.get("KILALA_DEMO_EMAIL")
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD") or os.environ.get("KILALA_DEMO_PASSWORD")
-# Second identity into the same demo login, unmetered — internal/sales use, never surfaced by
-# GET /v1/auth/demo or any other public response. Absent unless both vars are set; same
-# constant-time-compare login path as DEMO_EMAIL/PASSWORD, just no screening cap applied.
+# Second identity into the same demo login, unmetered - internal/sales use, never surfaced by GET /v1/auth/demo or any other public response. Absent unless both vars are set; same constant-time-compare login path as DEMO_EMAIL/PASSWORD, just no screening cap applied.
 DEMO_UNLIMITED_EMAIL = os.environ.get("DEMO_UNLIMITED_EMAIL")
 DEMO_UNLIMITED_PASSWORD = os.environ.get("DEMO_UNLIMITED_PASSWORD")
 DEMO_SCREEN_LIMIT = int(os.environ.get("KILALA_DEMO_SCREEN_LIMIT", "3"))
 DEMO_SESSION_TTL = int(os.environ.get("KILALA_DEMO_SESSION_TTL", "3600"))
 DEMO_MAX_SESSIONS = int(os.environ.get("KILALA_DEMO_MAX_SESSIONS", "50"))
-# Caps *new* demo workspaces per IP per window — closes the "log out, log back in" trial-limit
-# bypass without needing real visitor identity (see demo.py._check_ip_session_limit).
+# Caps *new* demo workspaces per IP per window - closes the "log out, log back in" trial-limit bypass without needing real visitor identity (see demo.py._check_ip_session_limit).
 DEMO_IP_SESSION_LIMIT = int(os.environ.get("KILALA_DEMO_IP_SESSION_LIMIT", "3"))
 DEMO_IP_SESSION_WINDOW_SECONDS = int(os.environ.get("KILALA_DEMO_IP_SESSION_WINDOW", str(3600)))
 
@@ -75,26 +70,19 @@ LOGIN_RATE_LIMIT_PER_IP_WINDOW = float(os.environ.get("KILALA_LOGIN_RATE_LIMIT_I
 LOGIN_RATE_LIMIT_PER_ACCOUNT = int(os.environ.get("KILALA_LOGIN_RATE_LIMIT_ACCOUNT", "5"))
 LOGIN_RATE_LIMIT_PER_ACCOUNT_WINDOW = float(os.environ.get("KILALA_LOGIN_RATE_LIMIT_ACCOUNT_WINDOW", "300"))
 
-# Per-account throttling for screening + open-source search — a valid session (or a stolen
-# token) must not be able to spam /v1/screen or /v1/search/* to exhaust the AI engine's
-# quota (Groq free tier, NEWS_API_KEY) or hammer the matching pool. Loose enough for normal
-# analyst bursts (batch review of a hit list); tight enough to blunt scripted abuse.
+# Per-account throttling for screening + open-source search - a valid session (or a stolen token) must not be able to spam /v1/screen or /v1/search/* to exhaust the AI engine's quota (Groq free tier, NEWS_API_KEY) or hammer the matching pool. Loose enough for normal analyst bursts (batch review of a hit list); tight enough to blunt scripted abuse.
 SCREEN_RATE_LIMIT_PER_ACCOUNT = int(os.environ.get("KILALA_SCREEN_RATE_LIMIT", "30"))
 SCREEN_RATE_LIMIT_WINDOW = float(os.environ.get("KILALA_SCREEN_RATE_LIMIT_WINDOW", "60"))
 SEARCH_RATE_LIMIT_PER_ACCOUNT = int(os.environ.get("KILALA_SEARCH_RATE_LIMIT", "30"))
 SEARCH_RATE_LIMIT_WINDOW = float(os.environ.get("KILALA_SEARCH_RATE_LIMIT_WINDOW", "60"))
 
-# "null" is the Origin header sent by sandboxed iframes/file:// pages — never a legitimate browser
-# origin for this app, and combined with allow_credentials=True it would let such a page ride a
-# visitor's session. Kept out of the shipped default; assert_secure_config refuses it in production.
+# "null" is the Origin header sent by sandboxed iframes/file:// pages - never a legitimate browser origin for this app, and combined with allow_credentials=True it would let such a page ride a visitor's session. Kept out of the shipped default; assert_secure_config refuses it in production.
 CORS_ORIGINS = os.environ.get(
     "KILALA_CORS_ORIGINS",
     "http://localhost:5500,http://127.0.0.1:5500,http://localhost:8000",
 ).split(",")
 
-# "local" (default) = Ollama first, then the other two, then deterministic fallback; "claude"
-# / "groq" reorder that engine first; "offline" never calls an LLM. See claude.py's
-# _engine_order() — an unrecognised value here falls back to the full local-first order.
+# "local" (default) = Ollama first, then the other two, then deterministic fallback; "claude" / "groq" reorder that engine first; "offline" never calls an LLM. See claude.py's _engine_order() - an unrecognised value here falls back to the full local-first order.
 AI_ENGINE = os.environ.get("KILALA_AI_ENGINE", "local").lower()
 
 # Ollama exposes an OpenAI-compatible endpoint; a throwaway key talks to it via the OpenAI SDK.
@@ -124,7 +112,7 @@ JOB_TTL_SECONDS = int(os.environ.get("KILALA_JOB_TTL", "900"))
 JOB_WORKERS = int(os.environ.get("KILALA_JOB_WORKERS", "4"))
 JOB_QUEUE_MAX = int(os.environ.get("KILALA_JOB_QUEUE_MAX", "100"))
 
-# Caps concurrent local-LLM generations — Ollama serves one model on one machine, so over-parallelising slows every request.
+# Caps concurrent local-LLM generations - Ollama serves one model on one machine, so over-parallelising slows every request.
 AI_MAX_CONCURRENCY = int(os.environ.get("KILALA_AI_CONCURRENCY", "2"))
 # Seconds a caller waits for an AI slot before falling back to the deterministic narrative instead of blocking a worker.
 AI_QUEUE_TIMEOUT = float(os.environ.get("KILALA_AI_QUEUE_TIMEOUT", "20"))
@@ -133,11 +121,11 @@ AI_QUEUE_TIMEOUT = float(os.environ.get("KILALA_AI_QUEUE_TIMEOUT", "20"))
 MATCH_WORKERS = int(os.environ.get("KILALA_MATCH_WORKERS", str(min(8, os.cpu_count() or 2))))
 MATCH_PARALLEL_MIN_CANDIDATES = int(os.environ.get("KILALA_MATCH_PARALLEL_MIN", "1500"))
 
-# Staleness is prevented by keying on db.watchlist_version(), not this TTL — the TTL only bounds memory occupancy.
+# Staleness is prevented by keying on db.watchlist_version(), not this TTL - the TTL only bounds memory occupancy.
 SCREEN_CACHE_TTL = float(os.environ.get("KILALA_SCREEN_CACHE_TTL", str(24 * 3600)))
 SCREEN_CACHE_MAX = int(os.environ.get("KILALA_SCREEN_CACHE_MAX", "512"))
 
-# SQLite allows one writer at a time; 30s is deliberate so a busy-batch queue waits instead of erroring — raise, don't lower.
+# SQLite allows one writer at a time; 30s is deliberate so a busy-batch queue waits instead of erroring - raise, don't lower.
 SQLITE_BUSY_TIMEOUT_MS = int(os.environ.get("KILALA_SQLITE_BUSY_TIMEOUT_MS", "30000"))
 
 # require_active runs on every request; suspension invalidates instantly via the outbox, so this TTL is only a fallback bound.
@@ -146,10 +134,10 @@ TENANT_STATUS_TTL = float(os.environ.get("KILALA_TENANT_STATUS_TTL", "30"))
 # Drives the cross-process outbox (invalidation.py) that closes the per-worker tenant-status cache window under --workers N.
 CACHE_SYNC_ENABLED = os.environ.get("KILALA_CACHE_SYNC", "1") == "1"
 CACHE_POLL_INTERVAL = float(os.environ.get("KILALA_CACHE_POLL_INTERVAL", "1.0"))
-# Must comfortably exceed CACHE_POLL_INTERVAL — a worker stalled longer than this resyncs to the tail instead of missing events.
+# Must comfortably exceed CACHE_POLL_INTERVAL - a worker stalled longer than this resyncs to the tail instead of missing events.
 CACHE_EVENT_RETENTION_SECONDS = int(os.environ.get("KILALA_CACHE_RETENTION", "600"))
 
-# Bounds a single uploaded roster — a 10 MB xlsx can expand to hundreds of MB of Python objects once parsed.
+# Bounds a single uploaded roster - a 10 MB xlsx can expand to hundreds of MB of Python objects once parsed.
 BATCH_MAX_UPLOAD_BYTES = int(os.environ.get("KILALA_BATCH_MAX_BYTES", str(10 * 1024 * 1024)))
 BATCH_MAX_ROWS = int(os.environ.get("KILALA_BATCH_MAX_ROWS", "1000"))
 BATCH_CHUNK_SIZE = int(os.environ.get("KILALA_BATCH_CHUNK", "50"))
@@ -186,7 +174,7 @@ def insecure_defaults() -> list[str]:
     if SYSTEM_ADMIN_PASSWORD == DEV_SYSADMIN_PASSWORD:
         found.append(
             "KILALA_SYSADMIN_PASSWORD is the publicly-known default "
-            f"({DEV_SYSADMIN_PASSWORD!r}) — anyone can take over the platform console"
+            f"({DEV_SYSADMIN_PASSWORD!r}) - anyone can take over the platform console"
         )
     elif len(SYSTEM_ADMIN_PASSWORD or "") < SYSADMIN_PASSWORD_MIN_LENGTH:
         found.append(
@@ -194,21 +182,21 @@ def insecure_defaults() -> list[str]:
         )
     if JWT_SECRET == DEV_JWT_SECRET:
         found.append(
-            "KILALA_JWT_SECRET is the dev default — session tokens for ANY tenant can be forged"
+            "KILALA_JWT_SECRET is the dev default - session tokens for ANY tenant can be forged"
         )
     if not os.environ.get("KILALA_DATA_KEY"):
         found.append(
-            "KILALA_DATA_KEY is unset — PII (DOB, passport, national ID) is encrypted at rest "
+            "KILALA_DATA_KEY is unset - PII (DOB, passport, national ID) is encrypted at rest "
             "with a hardcoded dev key"
         )
     if DEMO_MODE and (not DEMO_EMAIL or not DEMO_PASSWORD):
         found.append(
-            "KILALA_DEMO_MODE=1 but DEMO_EMAIL / DEMO_PASSWORD are not both set — "
+            "KILALA_DEMO_MODE=1 but DEMO_EMAIL / DEMO_PASSWORD are not both set - "
             "the demo login is disabled until both are provided via the environment"
         )
     if "null" in (o.strip().lower() for o in CORS_ORIGINS):
         found.append(
-            "KILALA_CORS_ORIGINS includes 'null' — with allow_credentials=True this lets a "
+            "KILALA_CORS_ORIGINS includes 'null' - with allow_credentials=True this lets a "
             "sandboxed iframe or file:// page ride a visitor's session; remove it"
         )
     return found
@@ -228,7 +216,7 @@ def assert_secure_config() -> list[str]:
         raise InsecureConfigError(
             "Refusing to start %s with insecure configuration:\n%s\n\n"
             "Set a strong, unique value for each variable above and restart. To run with "
-            "these defaults anyway, do NOT do so on a public host — unset KILALA_ENV and "
+            "these defaults anyway, do NOT do so on a public host - unset KILALA_ENV and "
             "KILALA_DEMO_MODE for local development."
             % (why, detail)
         )

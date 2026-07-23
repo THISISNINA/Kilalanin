@@ -5,7 +5,7 @@ Runs with no third-party dependencies:  python3 backend/tests/test_demo_mode.py
 
 Covers the four contract points:
   1. Sign-ups are disabled (403) while demo mode is on.
-  2. Concurrent sessions are fully isolated — two visitors on the SAME demo
+  2. Concurrent sessions are fully isolated - two visitors on the SAME demo
      account never see each other's cases, settings, audit ledger, or quota.
   3. The per-session screening quota (3) is enforced on every persisting path.
   4. Logout destroys only that visitor's workspace, the persistent database
@@ -27,7 +27,7 @@ from fastapi import HTTPException  # noqa: E402
 
 from app import config, db, demo  # noqa: E402
 
-# Demo mode ON, credentials from the (test) environment — before touching routes.
+# Demo mode ON, credentials from the (test) environment - before touching routes.
 config.DEMO_MODE = True
 config.DEMO_EMAIL = "demo@kilalanin.io"
 config.DEMO_PASSWORD = "test-demo-secret"
@@ -194,8 +194,7 @@ check("GET /v1/auth/demo response carries no unlimited-related key",
       not any("unlimited" in k for k in info))
 
 # The whole point: run well past the standard 3-screening cap with zero quota errors.
-# Same subject on every call (re-screening is a legitimate, common action) — an appended
-# per-call suffix would just dilute the fuzzy-match score against the seeded entity.
+# Same subject on every call (re-screening is a legitimate, common action) - an appended per-call suffix would just dilute the fuzzy-match score against the seeded entity.
 N = config.DEMO_SCREEN_LIMIT * 2
 for i in range(N):
     r = screen_once(sid_u, user_u)
@@ -205,25 +204,20 @@ check("remaining_screens() reports no cap for the unlimited session",
 check("batch pre-check never rejects the unlimited session",
       in_session(sid_u, _reject_over_demo_quota, 999) is None)
 
-# A fresh STANDARD session is still capped at 3 — the hidden identity doesn't weaken it.
-# Built directly via create_session (fresh IP) rather than demo_login(), since sections
-# 2-4 already spent the shared "unknown" test-harness IP's per-IP session budget.
+# A fresh STANDARD session is still capped at 3 - the hidden identity doesn't weaken it.
+# Built directly via create_session (fresh IP) rather than demo_login(), since sections 2-4 already spent the shared "unknown" test-harness IP's per-IP session budget.
 sess_d = demo.create_session("203.0.113.11", unlimited=False)
 sid_d = sess_d["sid"]
 check("standard session is still capped at the configured limit",
       in_session(sid_d, demo.remaining_screens) == config.DEMO_SCREEN_LIMIT)
 
-# create_session(unlimited=True) also skips the per-IP workspace-creation limiter that
-# protects the standard account — called directly (not through the rate-limited HTTP
-# login endpoint) so this isolates that one mechanism. Never touching _IP_SESSIONS means
-# it neither trips NOR consumes that budget, so it's checked against its own IP.
+# create_session(unlimited=True) also skips the per-IP workspace-creation limiter that protects the standard account - called directly (not through the rate-limited HTTP login endpoint) so this isolates that one mechanism. Never touching _IP_SESSIONS means it neither trips NOR consumes that budget, so it's checked against its own IP.
 extra = [demo.create_session("203.0.113.9", unlimited=True)
          for _ in range(config.DEMO_IP_SESSION_LIMIT + 2)]
 check("unlimited create_session bypasses the per-IP workspace limiter",
       len(extra) == config.DEMO_IP_SESSION_LIMIT + 2)
 
-# The limiter still protects the STANDARD account, from a separate IP so the count above
-# (which the unlimited path never recorded against) can't mask a regression here.
+# The limiter still protects the STANDARD account, from a separate IP so the count above (which the unlimited path never recorded against) can't mask a regression here.
 std_ip = "203.0.113.10"
 std_sessions = [demo.create_session(std_ip, unlimited=False)
                 for _ in range(config.DEMO_IP_SESSION_LIMIT)]

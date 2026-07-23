@@ -1,5 +1,5 @@
 """
-Company administration terminal — master administrator only.
+Company administration terminal - master administrator only.
 
   GET  /v1/admin/company              – tenant summary (name, join code, counts)
   GET  /v1/admin/members              – all coworkers in the company

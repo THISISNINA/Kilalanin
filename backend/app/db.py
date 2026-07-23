@@ -28,7 +28,7 @@ def _ensure_wal(conn: sqlite3.Connection) -> None:
 
     Reading journal_mode never blocks, so it's safe as the fast path; converting needs a brief
     EXCLUSIVE lock that SQLite won't wait for via busy_timeout, so losing the race just means a
-    sibling already converted the file — re-read and return rather than hammering the pragma.
+    sibling already converted the file - re-read and return rather than hammering the pragma.
     """
     delay = 0.02
     for _ in range(_WAL_CONVERT_ATTEMPTS):
@@ -40,19 +40,19 @@ def _ensure_wal(conn: sqlite3.Connection) -> None:
         except sqlite3.OperationalError:
             time.sleep(delay)
             delay = min(delay * 2, 0.25)
-    # Never degrade silently to rollback-journal mode — WAL is what keeps readers from blocking the writer.
+    # Never degrade silently to rollback-journal mode - WAL is what keeps readers from blocking the writer.
     raise sqlite3.OperationalError(
         f"Could not enable WAL on {config.DB_PATH} after {_WAL_CONVERT_ATTEMPTS} attempts. "
         "Another process is holding the database exclusively, or the file lives on a "
-        "filesystem that cannot support WAL (WAL requires local disk — not NFS/SMB)."
+        "filesystem that cannot support WAL (WAL requires local disk - not NFS/SMB)."
     )
 
 
 def connect() -> sqlite3.Connection:
     """Open a short-lived, per-call connection. WAL requires every connection on the SAME HOST
-    (wal-index is shared memory, not network-safe) — many worker PROCESSES are fine, many
+    (wal-index is shared memory, not network-safe) - many worker PROCESSES are fine, many
     machines are not. A demo-session token transparently routes to that visitor's private
-    in-memory workspace instead of this file — see demo.py.
+    in-memory workspace instead of this file - see demo.py.
     """
     if demo.active():
         return demo.session_connection()
@@ -72,7 +72,7 @@ def connect() -> sqlite3.Connection:
 @contextmanager
 def cursor():
     """Deferred-transaction connection for reads or writes that don't depend on a prior read in
-    the same body — use writer() if they do."""
+    the same body - use writer() if they do."""
     conn = connect()
     try:
         yield conn
@@ -86,7 +86,7 @@ def cursor():
 
 @contextmanager
 def writer():
-    """Serialized write transaction (BEGIN IMMEDIATE) for read-then-write sequences — a bare
+    """Serialized write transaction (BEGIN IMMEDIATE) for read-then-write sequences - a bare
     SELECT under cursor() takes no lock, so a plain deferred transaction can race another writer
     or deadlock on upgrade (SQLITE_BUSY, which busy_timeout does not cover). Hold this only for
     the read-modify-write itself, never across an LLM call or HTTP fetch.
@@ -168,7 +168,7 @@ def _migrate_tenancy(conn) -> None:
         "ON screenings(company_id, created_at)"
     )
 
-    # Sentinel tenant first, then rehome Super Admins — both must precede the legacy sweep below.
+    # Sentinel tenant first, then rehome Super Admins - both must precede the legacy sweep below.
     _ensure_system_tenant(conn)
     _migrate_system_admins(conn)
 
@@ -271,7 +271,7 @@ def _migrate_reencrypt_stale_pii(conn) -> None:
 
     Before this fix, upsert_entity() never refreshed these columns on a re-sync (ON CONFLICT
     DO UPDATE omitted them), so a record ingested once under the fallback key stayed
-    permanently undecryptable to a server started with a real key — and the screening path
+    permanently undecryptable to a server started with a real key - and the screening path
     used to treat that as a reason to drop the whole candidate from matching (see
     services._candidate_from_row / DecryptionError). This repairs existing rows in place;
     upsert_entity now keeps them current on every future sync.
@@ -288,7 +288,7 @@ def _migrate_reencrypt_stale_pii(conn) -> None:
             if token is None:
                 continue
             try:
-                decrypt_field(token)  # already readable under the active key — leave it alone
+                decrypt_field(token)  # already readable under the active key - leave it alone
             except DecryptionError:
                 plaintext = recover_legacy_field(token)
                 if plaintext is not None:
@@ -308,7 +308,7 @@ def _migrate_reencrypt_stale_pii(conn) -> None:
 
 
 def _migrate_monitoring_tenancy(conn) -> None:
-    """Add company_id to monitoring so schedules are tenant-scoped like every other resource —
+    """Add company_id to monitoring so schedules are tenant-scoped like every other resource -
     previously only a free-text 'owner' display name was stored, which any authenticated user of
     any company could read/pause/trigger by guessing sequential MON-0001 ids (cross-tenant IDOR)."""
     is_new = "company_id" not in _columns(conn, "monitoring")
@@ -323,8 +323,7 @@ def _migrate_monitoring_tenancy(conn) -> None:
                SELECT s.company_id FROM screenings s WHERE s.id = monitoring.screening_id
            ) WHERE company_id IS NULL AND screening_id IS NOT NULL"""
     )
-    # ...otherwise best-effort match on a uniquely-named owner; ambiguous or unmatched rows stay
-    # NULL and become invisible to every tenant (fail closed) rather than visible to all of them.
+    # ...otherwise best-effort match on a uniquely-named owner; ambiguous or unmatched rows stay NULL and become invisible to every tenant (fail closed) rather than visible to all of them.
     conn.execute(
         """UPDATE monitoring SET company_id = (
                SELECT u.company_id FROM users u WHERE u.display_name = monitoring.owner
@@ -544,7 +543,7 @@ def load_candidates(categories: list[str] | None,
 
 
 def watchlist_version() -> str:
-    """Cheap fingerprint of the candidate store for screen-cache keying — changes on any
+    """Cheap fingerprint of the candidate store for screen-cache keying - changes on any
     ingestion insert/update/delete, so a cached match set can never survive a watchlist
     refresh."""
     with cursor() as conn:
@@ -574,7 +573,7 @@ def backfill_taxonomy() -> int:
 
 
 def tier_inventory() -> list[dict]:
-    """Count of entities per (tier, code) — powers the taxonomy dashboard."""
+    """Count of entities per (tier, code) - powers the taxonomy dashboard."""
     with cursor() as conn:
         rows = conn.execute(
             """SELECT source_list_tier AS tier, source_list_code AS code, COUNT(*) n
@@ -594,12 +593,7 @@ def entity_count() -> dict:
 
 
 def next_case_id() -> str:
-    # writer() (BEGIN IMMEDIATE), not cursor(): a COUNT(*)-then-format under a bare deferred
-    # transaction is a read-then-write race — two concurrent screenings can compute the same
-    # id and the second INSERT then 500s on the screenings.id primary key. The increment is
-    # held only for this one short transaction, never across the insert or any LLM call.
-    # This is the internal, globally-unique key (FK target for matches/dispositions/audit) —
-    # not what's shown to analysts. See next_system_id() for the per-tenant display id.
+    # writer() (BEGIN IMMEDIATE), not cursor(): a COUNT(*)-then-format under a bare deferred transaction is a read-then-write race - two concurrent screenings can compute the same id and the second INSERT then 500s on the screenings.id primary key. The increment is held only for this one short transaction, never across the insert or any LLM call. This is the internal, globally-unique key (FK target for matches/dispositions/audit) - not what's shown to analysts. See next_system_id() for the per-tenant display id.
     with writer() as conn:
         conn.execute(
             "INSERT INTO counters (company_id, name, value) VALUES ('', 'case_id', 1) "
@@ -612,7 +606,7 @@ def next_case_id() -> str:
 
 
 def next_system_id(conn: sqlite3.Connection, company_id: str | None) -> str:
-    """Per-tenant sequential internal id (SYSTEM-000001) — never surfaced to the UI, search, or
+    """Per-tenant sequential internal id (SYSTEM-000001) - never surfaced to the UI, search, or
     reports (see routers/screen.py, which pops it before returning any case JSON). It exists only
     so screenings.system_id can be assigned without a cross-tenant collision, scoped by
     (company_id, 'system_id') in counters so two different companies can each land on
@@ -635,11 +629,10 @@ def next_system_id(conn: sqlite3.Connection, company_id: str | None) -> str:
 
 
 def insert_screening(screening: dict, matches: list[dict]) -> None:
-    # §3 write-guard: CRITICAL must never reach storage — fold via the one sanctioned normaliser.
+    # §3 write-guard: CRITICAL must never reach storage - fold via the one sanctioned normaliser.
     from .matching.risk import normalize_level
 
-    # writer(), not cursor(): next_system_id() is a read-then-write against the per-tenant
-    # counter and must be atomic with this insert, same reasoning as next_case_id() above.
+    # writer(), not cursor(): next_system_id() is a read-then-write against the per-tenant counter and must be atomic with this insert, same reasoning as next_case_id() above.
     with writer() as conn:
         screening.setdefault("company_id", None)
         screening.setdefault("client_case_id", None)
@@ -736,7 +729,7 @@ def list_screenings(limit: int = 50, offset: int = 0,
 
 def search_screenings(company_id: str, query: str, limit: int = 50, offset: int = 0) -> list[dict]:
     """Tenant-locked search across the analyst-facing lookup fields: manual CASE ID, REFERENCE,
-    SUBJECT (the internal system_id column is deliberately excluded — it's never surfaced to end
+    SUBJECT (the internal system_id column is deliberately excluded - it's never surfaced to end
     users at all, see routers/screen.py). company_id is mandatory and ANDed into every branch of
     the OR, so two tenants holding the identical CASE_ID/REFERENCE/SUBJECT text never see each
     other's rows. A missing company_id fails closed to no results rather than ever searching
@@ -931,7 +924,7 @@ def last_successful_sync() -> str | None:
 
 def sync_status_by_source(active_names: set[str] | list[str] | None = None) -> list[dict]:
     """Latest run per source (status + records + when). `active_names` should be the
-    current source names from ingestion.sources — when given, rows for sources that
+    current source names from ingestion.sources - when given, rows for sources that
     have since been removed from that registry (e.g. a discontinued feed) are excluded
     so the health check never shows a stale/historical source as if it were still live."""
     query = """SELECT source, status, records, detail, finished_at FROM ingestion_runs r
@@ -1122,7 +1115,7 @@ def list_companies_with_stats() -> list[dict]:
     """All tenants + status + user counts; deliberately excludes screening/client data to keep
     the super-admin view GDPR/AML privacy-safe."""
     with cursor() as conn:
-        # The sentinel tenant is platform plumbing, not a customer — never list it.
+        # The sentinel tenant is platform plumbing, not a customer - never list it.
         rows = conn.execute(
             """SELECT c.id, c.name, c.code, c.admin_email, c.status, c.created_at,
                       (SELECT COUNT(*) FROM users u
@@ -1274,7 +1267,7 @@ def get_company(company_id: str) -> dict | None:
 
 
 def _load_company_status(company_id: str) -> str | None:
-    """Single-column status read — the cache-miss path for company_status()."""
+    """Single-column status read - the cache-miss path for company_status()."""
     with cursor() as conn:
         r = conn.execute(
             "SELECT status FROM companies WHERE id=?", (company_id,)
@@ -1469,7 +1462,7 @@ def list_dispositions(screening_id: str) -> list[dict]:
 
 def add_google_disposition(screening_id: str, result_url: str, result_title: str | None,
                            disposition: str, justification: str, analyst: str) -> dict:
-    """Advisory closure of a Google/open-source search result — never touches
+    """Advisory closure of a Google/open-source search result - never touches
     `dispositions` or case status (see google_dispositions in schema.sql)."""
     with cursor() as conn:
         conn.execute(

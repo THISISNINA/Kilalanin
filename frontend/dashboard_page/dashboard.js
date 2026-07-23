@@ -1,5 +1,5 @@
 /**
- * dashboard.js — Kilalanin Enterprise Screening Console (SPA controller)
+ * dashboard.js - Kilalanin Enterprise Screening Console (SPA controller)
  *
  * All screening data & matching logic live on the backend. This file only:
  *  - drives the single-page navigation (Workspace / Case Management / Analytics),
@@ -54,8 +54,7 @@
     return fmtDate(raw);
   }
 
-  // promise-based modal: resolves with the entered text, {status, reason} when statusOptions is set,
-  // true (confirm), or null (cancel) — replaces window.prompt
+  // promise-based modal: resolves with the entered text, {status, reason} when statusOptions is set, true (confirm), or null (cancel) - replaces window.prompt
   function openModal({ title, body, confirmText = "Confirm", danger = false, input = null, statusOptions = null }) {
     return new Promise((resolve) => {
       const overlay = $("#modalOverlay");
@@ -123,7 +122,7 @@
   }
 
   function fmtDate(raw) {
-    if (!raw) return "—";
+    if (!raw) return "-";
     // Backend stores 'YYYY-MM-DD HH:MM:SS' (UTC). Render compact + readable.
     const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + "Z";
     const d = new Date(iso);
@@ -338,7 +337,7 @@
     const nextBtn = $("[data-next]", container);
 
     monthSel.innerHTML = MONTHS.map((m, i) => `<option value="${i}">${m}</option>`).join("");
-    // Year jump: current year back to 1920 — no 26+ back-arrow clicks.
+    // Year jump: current year back to 1920 - no 26+ back-arrow clicks.
     let years = "";
     for (let y = maxYear; y >= 1920; y--) years += `<option value="${y}">${y}</option>`;
     yearSel.innerHTML = years;
@@ -440,7 +439,7 @@
         if (tag) tag.classList.toggle("on");
       });
     });
-    // Match Mode toggle (Exact / Fuzzy) — replaces the old percentage slider.
+    // Match Mode toggle (Exact / Fuzzy) - replaces the old percentage slider.
     $$("[data-mode]", root).forEach((wrap) => {
       wrap.addEventListener("click", (e) => {
         const opt = e.target.closest(".mode-opt");
@@ -448,7 +447,7 @@
         $$(".mode-opt", wrap).forEach((o) => o.classList.toggle("active", o === opt));
       });
     });
-    // Continuous Monitoring — a single workspace-wide default mirrored on every panel.
+    // Continuous Monitoring - a single workspace-wide default mirrored on every panel.
     $$("[data-mon-default]", root).forEach((cb) => {
       cb.checked = monitoringDefault();
       cb.addEventListener("change", () => {
@@ -594,12 +593,12 @@
   // Results rendering
 
   /* Consolidated loading indicator (#2). A single cycling status line beside a
-     thin linear progress bar — the multi-line retro terminal is retired.
+     thin linear progress bar - the multi-line retro terminal is retired.
 
      Two modes:
-       * cosmetic  — cycles HUD_STAGES on a timer (synchronous requests, where
+       * cosmetic  - cycles HUD_STAGES on a timer (synchronous requests, where
                      the server reports nothing until it answers);
-       * live      — hudReport() drives it from real task progress polled off
+       * live      - hudReport() drives it from real task progress polled off
                      GET /api/v1/tasks/{id}. The timer is stopped on the first
                      live report, so the line shows what the engine is ACTUALLY
                      doing (and a real % bar) rather than a scripted animation. */
@@ -649,9 +648,9 @@
      never interleaves invented stages with genuine ones. */
   function hudReport(detail, percent, partial) {
     const now = $("#hudNow");
-    if (!now) return; // loader not on screen (e.g. batch panel) — nothing to drive
+    if (!now) return; // loader not on screen (e.g. batch panel) - nothing to drive
     stopLoadingHud();
-    // server stages carry emoji prefixes from the terminal era — strip them for a clean single-line indicator
+    // server stages carry emoji prefixes from the terminal era - strip them for a clean single-line indicator
     const text = String(detail || "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
     if (text) now.textContent = text;
     const bar = document.querySelector(".hud-progress > span");
@@ -731,7 +730,7 @@
     const hasHits = result.hit_count > 0;
     const why = hasHits
       ? escapeHtml(result.rationale || `${result.hit_count} candidate match(es) at ${result.top_match_percent || 0}% top confidence.`)
-      : `No candidate matched in ${result.match_mode === "exact" ? "Exact" : "Fuzzy"} mode — subject is Clear.`;
+      : `No candidate matched in ${result.match_mode === "exact" ? "Exact" : "Fuzzy"} mode - subject is Clear.`;
     return `
       <div class="summary-bar risk-border-${result.risk_level}">
         <div class="sum-metric">
@@ -805,12 +804,12 @@
   }
 
   /* Degraded third-party feeds (e.g. a sanctions list API down): note it
-     without blocking the result — screening ran on the last good snapshot. */
+     without blocking the result - screening ran on the last good snapshot. */
   function sourceHealthNote(list) {
     if (!list || !list.length) return "";
     return `<div class="src-warn">
         <svg viewBox="0 0 20 20" fill="none"><path d="M10 3.5 2.5 16.5h15L10 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3M10 13.4v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <span><strong>${escapeHtml(list.join(", "))}</strong> currently unavailable —
+        <span><strong>${escapeHtml(list.join(", "))}</strong> currently unavailable -
         screening used the last good local snapshot of ${list.length === 1 ? "this list" : "these lists"}.</span>
       </div>`;
   }
@@ -829,7 +828,7 @@
       ? `<div class="ws-outcome">
            <div class="ws-outcome-text">
              <h3>${matches.length} Potential Match${matches.length === 1 ? "" : "es"} Found</h3>
-             <p>${directCount} Direct · ${fuzzyCount} Fuzzy — open the case to review, verify and disposition each match.</p>
+             <p>${directCount} Direct · ${fuzzyCount} Fuzzy - open the case to review, verify and disposition each match.</p>
            </div>
            <button class="btn btn-primary" data-open-case>
              Investigate Case
@@ -840,7 +839,7 @@
            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M8 12.5 11 15.5 16.5 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
            <div>
              <h3>Clear: Standard onboarding may proceed.</h3>
-             <p>No matches returned in ${result.match_mode === "exact" ? "Exact" : "Fuzzy"} match mode — the case is Clear and no compliance disposition is required.</p>
+             <p>No matches returned in ${result.match_mode === "exact" ? "Exact" : "Fuzzy"} match mode - the case is Clear and no compliance disposition is required.</p>
            </div>
          </div>`;
 
@@ -864,7 +863,7 @@
     logActivity(
       result.hit_count > 0
         ? `Analyst ${currentUserName()} executed manual screening on ${result.subject_name} (${result.top_match_percent || 0}% match)`
-        : `Analyst ${currentUserName()} screened ${result.subject_name} — no match`
+        : `Analyst ${currentUserName()} screened ${result.subject_name} - no match`
     );
     loadActivity();
   }
@@ -990,7 +989,7 @@
   }
 
   /* Batch-close Google/open-source results: mandatory resolution status + reason,
-     persisted per result (advisory only — never touches case status, see workflow.py). */
+     persisted per result (advisory only - never touches case status, see workflow.py). */
   async function closeGoogleResults(rows) {
     const result = osint.result;
     if (!result || !rows.length) return;
@@ -1017,7 +1016,7 @@
       }
       renderGooglePanel();
       toast(n === 1 ? "Result closed." : `${n} results closed.`, "ok");
-      logActivity(`Case ${result.case_id} — ${n} Google result(s) closed as ${GOOGLE_STATUS_LABEL[choice.status]} by ${currentUserName()}`);
+      logActivity(`Case ${result.case_id} - ${n} Google result(s) closed as ${GOOGLE_STATUS_LABEL[choice.status]} by ${currentUserName()}`);
     } catch (e) {
       toast(e.message, "err");
     }
@@ -1145,7 +1144,7 @@
       return false;
     }
     if (!API.isAuthenticated()) {
-      toast("Not signed in — please log in to run a live screening.", "err");
+      toast("Not signed in - please log in to run a live screening.", "err");
       return false;
     }
     return true;
@@ -1166,7 +1165,7 @@
         entity: result.subject_type === "entity",
       });
       logActivity(`Continuous monitoring enabled for ${result.subject_name} (${result.case_id})`);
-    } catch (_) { /* non-blocking — monitoring is best-effort */ }
+    } catch (_) { /* non-blocking - monitoring is best-effort */ }
   }
 
   async function submitScreen(payload, btn) {
@@ -1288,7 +1287,7 @@
     "Full Name", "Date of Birth", "Nationality", "National ID Number", "Passport No.",
     "Entity Name", "Registry / Tax ID", "Country of Registration", "Aliases",
   ];
-  // client-side mirrors of the server guardrails (config.BATCH_MAX_ROWS/BATCH_MAX_UPLOAD_BYTES) for instant feedback only — keep in step
+  // client-side mirrors of the server guardrails (config.BATCH_MAX_ROWS/BATCH_MAX_UPLOAD_BYTES) for instant feedback only - keep in step
   const BATCH_MAX_ROWS = 1000;
   const BATCH_MAX_BYTES = 10 * 1024 * 1024;
   let batchRecords = [];
@@ -1296,9 +1295,9 @@
   function downloadTemplate() {
     const rows = [
       TEMPLATE_HEADERS.join(","),
-      // Individual — corporate columns left blank
+      // Individual - corporate columns left blank
       "CASE-2026-0001,REF-1001,Individual,Juan Dela Cruz,1980-05-12,PH,PH-482910,P1234567,,,,",
-      // Corporate — individual columns left blank
+      // Corporate - individual columns left blank
       "CASE-2026-0002,REF-1002,Corporate,,,,,,Sunrise Trading Corporation,CRN-9920,SG,Sunrise Trading Co;Sunrise Corp",
       "CASE-2026-0003,REF-1003,Individual,Maria Santos,1975-11-03,PH,,,,,,",
     ].join("\r\n");
@@ -1443,7 +1442,7 @@
     // fail fast rather than pushing a huge body at the server just to be rejected (the server re-checks this regardless)
     if (file.size > BATCH_MAX_BYTES) {
       toast(
-        `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the limit is ` +
+        `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB - the limit is ` +
         `${BATCH_MAX_BYTES / 1024 / 1024} MB. Split the roster into smaller files.`,
         "err"
       );
@@ -1561,19 +1560,19 @@
       .map((r) => {
         if (r.error) {
           return `<tr class="row-error">
-            <td class="mono">${escapeHtml(r.client_case_id || "—")}</td>
-            <td class="subj" colspan="4">Skipped — ${escapeHtml(r.error)}</td>
-            <td>—</td><td>—</td>
+            <td class="mono">${escapeHtml(r.client_case_id || "-")}</td>
+            <td class="subj" colspan="4">Skipped - ${escapeHtml(r.error)}</td>
+            <td>-</td><td>-</td>
           </tr>`;
         }
         return `<tr>
-          <td class="mono">${escapeHtml(r.case_id || "—")}</td>
+          <td class="mono">${escapeHtml(r.case_id || "-")}</td>
           <td class="subj">${escapeHtml(r.subject_name)}</td>
           <td>${r.subject_type === "entity" ? "Corporate" : "Individual"}</td>
           <td><span class="badge risk-${normRisk(r.risk_level)}">${normRisk(r.risk_level)}</span></td>
-          <td>${r.hit_count > 0 ? (r.match_percent != null ? r.match_percent + "%" : "—") : "No match"}</td>
+          <td>${r.hit_count > 0 ? (r.match_percent != null ? r.match_percent + "%" : "-") : "No match"}</td>
           <td>${r.hit_count}</td>
-          <td>${r.escalate ? '<span class="escalate-flag">Escalate</span>' : "—"}</td>
+          <td>${r.escalate ? '<span class="escalate-flag">Escalate</span>' : "-"}</td>
         </tr>`;
       })
       .join("");
@@ -1703,23 +1702,23 @@
                <span class="conf-pct">${pct}%</span>
              </div>`
           : `<span class="conf-none">No match</span>`;
-        const caseIdCell = `<span class="mono">${escapeHtml(c.client_case_id || "—")}</span>`;
-        // Per-case Continuous Monitoring toggle — stop/close with a single click.
+        const caseIdCell = `<span class="mono">${escapeHtml(c.client_case_id || "-")}</span>`;
+        // Per-case Continuous Monitoring toggle - stop/close with a single click.
         const mon = monByCase[c.id];
         const monOn = mon ? !!mon.active : false;
-        const monCell = `<label class="switch sm mon-cell" title="${monOn ? "Continuous monitoring ON — click to stop" : "Continuous monitoring OFF — click to start"}">
+        const monCell = `<label class="switch sm mon-cell" title="${monOn ? "Continuous monitoring ON - click to stop" : "Continuous monitoring OFF - click to start"}">
             <input type="checkbox" data-mon-toggle ${monOn ? "checked" : ""} />
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>`;
         return `<tr data-case="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Open case ${escapeHtml(c.id)}">
           <td>${caseIdCell}</td>
-          <td class="mono">${escapeHtml(c.inquiry_ref || "—")}</td>
+          <td class="mono">${escapeHtml(c.inquiry_ref || "-")}</td>
           <td class="subj">${escapeHtml(c.subject_name)}</td>
           <td>${c.subject_type === "entity" ? "Corporate" : "Individual"}</td>
           <td>${confCell}</td>
           <td><span class="status ${stClass}">${escapeHtml(stLabel)}</span></td>
           <td style="white-space:nowrap;color:var(--text-2)">${escapeHtml(fmtDate(c.created_at))}</td>
-          <td>${escapeHtml(c.owner || "—")}</td>
+          <td>${escapeHtml(c.owner || "-")}</td>
           <td>${monCell}</td>
         </tr>`;
       })
@@ -1813,7 +1812,7 @@
         escBadge.hidden = escalated === 0;
       }
     } catch (_) {
-      /* silent — count is non-critical */
+      /* silent - count is non-critical */
     }
   }
 
@@ -1870,11 +1869,7 @@
     PARTIAL_MATCH: "th-badge-partial", POTENTIAL_MATCH: "th-badge-partial", ESCALATED: "th-badge-truematch",
   };
 
-  // A bulk "close all" writes one disposition row per hit with an identical
-  // timestamp/disposition/justification/analyst — collapse those runs into a
-  // single display entry (with a ×N count) rather than repeating it. Purely
-  // cosmetic: the raw rows are untouched, so §4 open-hit bookkeeping elsewhere
-  // (which reads the raw array) is unaffected.
+  // A bulk "close all" writes one disposition row per hit with an identical timestamp/disposition/justification/analyst - collapse those runs into a single display entry (with a ×N count) rather than repeating it. Purely cosmetic: the raw rows are untouched, so §4 open-hit bookkeeping elsewhere (which reads the raw array) is unaffected.
   function groupResolutions(rows, source) {
     const grouped = [];
     for (const d of (rows || []).slice().reverse()) {
@@ -2007,7 +2002,7 @@
 
   /* Canonical spellings for corporate suffixes: expanded phrases fold into
      their abbreviation so "Limited Liability Company" and "LLC" tokenize
-     identically and suffix wording never skews attribution. Phrases first —
+     identically and suffix wording never skews attribution. Phrases first -
      "limited liability company" must fold before the bare "limited"/"company". */
   const RS_SUFFIX_CANON = [
     [/\blimited liability partnership\b/g, "llp"],
@@ -2082,7 +2077,7 @@
   /* Attribute a hit to the written form it most resembles: typo-tolerant
      Jaccard overlap over canonicalized tokens. Canonicalization makes "LLC"
      and "Limited Liability Company" rows tie, so ties break on the raw
-     (non-canonical) spelling — the hit lands on the row written the way the
+     (non-canonical) spelling - the hit lands on the row written the way the
      source actually wrote it. Always returns an index (the as-screened
      variant on a total miss), so no hit is ever dropped from the summary.
      Variant token sets are precomputed once per render via rsVariantToks. */
@@ -2122,20 +2117,20 @@
       lastClosing = d;
       if (d.match_entity_id) s.add(d.match_entity_id);
     });
-    // "*" only via a bulk adjudication that is the LATEST closing action, or a closed case status — mirrors caseOpenMatches
+    // "*" only via a bulk adjudication that is the LATEST closing action, or a closed case status - mirrors caseOpenMatches
     if (lastClosing && !lastClosing.match_entity_id) s.add("*");
     if (["Cleared", "Blocked"].includes(c.status)) s.add("*");
     return s;
   }
 
-  /* §4: count unadjudicated hits from the disposition ledger ALONE — the
+  /* §4: count unadjudicated hits from the disposition ledger ALONE - the
      stored status is deliberately ignored here, because this is the check
      that decides whether that status is even allowed to claim closure. A
      case-level closing disposition adjudicates everything; otherwise a match
      is closed only by its own hit-level disposition (a match with no
      entity_id can never be closed implicitly). */
   function caseOpenMatches(c) {
-    // a case-level closing disposition is a bulk adjudication only when it's the LATEST closing action — matches the server exactly
+    // a case-level closing disposition is a bulk adjudication only when it's the LATEST closing action - matches the server exactly
     const closed = new Set();
     let lastClosing = null;
     (c.dispositions || []).forEach((d) => {
@@ -2152,7 +2147,7 @@
   }
 
   /* Cells track hits by match INDEX (`_i`), never by entity id: an index
-     exists for every hit — including ones with no entity_id — so a lingering
+     exists for every hit - including ones with no entity_id - so a lingering
      unadjudicated hit can never be silently counted as cleared (§4). */
   function rsCell(hits, closed) {
     if (!hits.length) return `<td class="rs-cell"><span class="rs-pill rs-clear">✓ No Results</span></td>`;
@@ -2200,7 +2195,7 @@
     if (!variants.length) return "";
     const variantToks = rsVariantToks(variants);  // tokenize once, not per hit
     const buckets = variants.map(() => ({ watchlist: [], press: [], adverse: [] }));
-    // `_i` mirrors the data-idx stamped on each accordion row by matchesPanel — both walk the same c.matches array in order
+    // `_i` mirrors the data-idx stamped on each accordion row by matchesPanel - both walk the same c.matches array in order
     (c.matches || []).forEach((m, i) => {
       buckets[rsBestVariant(variantToks, m.matched_name)][rsCategory(m)].push({ ...m, _i: i });
     });
@@ -2231,7 +2226,7 @@
       <div class="panel rs-panel">
         <div class="rs-head-row">
           <h3>RISK Summary</h3>
-          <span class="hint">One token-aware screen covers every written form below — select a row to view its details.</span>
+          <span class="hint">One token-aware screen covers every written form below - select a row to view its details.</span>
         </div>
         <div class="rs-scroll">
           <table class="rs-table">
@@ -2282,7 +2277,7 @@
 
   function renderCaseDetail(c, audit, googleDispositions = []) {
     c.risk_level = normRisk(c.risk_level);
-    // §4: closure is DERIVED, never trusted — a stored closed status with open hits still renders as open for adjudication
+    // §4: closure is DERIVED, never trusted - a stored closed status with open hits still renders as open for adjudication
     const openMatches = caseOpenMatches(c);
     if (["Cleared", "Blocked"].includes(c.status) && openMatches > 0) {
       c.status = "To Be Reviewed";
@@ -2294,9 +2289,7 @@
     // Per-case micro-dashboard: matches found, false positives, cases closed.
     const disps = c.dispositions || [];
 
-    // MLRO-facing: the analyst's own words from the moment they escalated —
-    // surfaced separately from the audit trail so a reviewer doesn't have to
-    // dig through every status change to find why this case is in their queue.
+    // MLRO-facing: the analyst's own words from the moment they escalated - surfaced separately from the audit trail so a reviewer doesn't have to dig through every status change to find why this case is in their queue.
     const mlroReview = c.status === "Escalated";
     const escDisp = mlroReview
       ? [...disps].reverse().find((d) => d.disposition === "ESCALATED")
@@ -2355,11 +2348,10 @@
       : `<div class="cleared cleared-lg">
            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M8 12.5 11 15.5 16.5 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
            <div><h3>No sanctions or adverse media found. Onboarding may proceed.</h3>
-           <p>This subject returned zero hits in ${(c.threshold || 0.85) >= 0.95 ? "Exact" : "Fuzzy"} match mode. The case is <strong>Clear</strong> — no analyst disposition is required.</p></div>
+           <p>This subject returned zero hits in ${(c.threshold || 0.85) >= 0.95 ? "Exact" : "Fuzzy"} match mode. The case is <strong>Clear</strong> - no analyst disposition is required.</p></div>
          </div>`;
 
-    // Once a case is under MLRO review, the risk-level recommendation is stale —
-    // the open question is no longer "how risky is this" but "what does the MLRO decide."
+    // Once a case is under MLRO review, the risk-level recommendation is stale - the open question is no longer "how risky is this" but "what does the MLRO decide."
     const recommendationText = mlroReview
       ? "MLRO Decision Required. Review analyst escalation rationale and render final decision (Approve, Reject/Discount, or Request Information)."
       : c.recommendation;
@@ -2396,7 +2388,7 @@
           </div>
         </div>
         <div class="case-conf">
-          <span class="case-conf-num">${hasHits ? c.match_percent + "%" : "—"}</span>
+          <span class="case-conf-num">${hasHits ? c.match_percent + "%" : "-"}</span>
           <span class="case-conf-lab">${hasHits ? "Match Confidence" : "No match"}</span>
         </div>
       </div>
@@ -2447,7 +2439,7 @@
       const checkedRows = $$(".mrow:not(.closed)", el).filter((r) => $(".mrow-check input", r).checked);
       const entityIds = checkedRows.map((r) => r.dataset.entity).filter(Boolean);
       if (checkedRows.length && !entityIds.length) {
-        toast("These matches carry no entity reference and can't be closed individually — clear the selection to record a case-wide disposition instead.", "err");
+        toast("These matches carry no entity reference and can't be closed individually - clear the selection to record a case-wide disposition instead.", "err");
         return;
       }
       caseDisposition(c, entityIds);
@@ -2480,7 +2472,7 @@
   /* entityIds: matches the analyst checked in the list. Non-empty ⇒ scope
      False Positive/True Match to just those hits (one disposition call per
      entity, §4 hit-level closure); empty ⇒ a case-wide bulk disposition.
-     Escalate always escalates the whole case — the API has no per-hit form. */
+     Escalate always escalates the whole case - the API has no per-hit form. */
   async function caseDisposition(c, entityIds = []) {
     const scoped = entityIds.length > 0;
     const choice = await openModal({
@@ -2524,7 +2516,7 @@
 
   const MLRO_ACTIONS = {
     APPROVE: {
-      title: "Approve Case — Confirm True Match",
+      title: "Approve Case - Confirm True Match",
       body: "This confirms the sanction/PEP match as genuine. The case will be closed as <strong>Blocked</strong> and the subject frozen pending compliance action.",
       confirmText: "Approve & Block",
       danger: true,
@@ -2545,7 +2537,7 @@
   };
 
   /* The three supervisory decisions available once a case is sitting in the
-     MLRO queue (status === Escalated) — deliberately separate from the
+     MLRO queue (status === Escalated) - deliberately separate from the
      generic Record Disposition flow, which still handles hit-level closes. */
   async function mlroAction(c, kind) {
     const cfg = MLRO_ACTIONS[kind];
@@ -2558,10 +2550,10 @@
     try {
       if (kind === "APPROVE") {
         await API.setDisposition(c.id, "TRUE_MATCH", justification);
-        toast("Case approved as a confirmed true match — Blocked.", "ok");
+        toast("Case approved as a confirmed true match - Blocked.", "ok");
       } else if (kind === "DISCOUNT") {
         await API.setDisposition(c.id, "FALSE_POSITIVE", justification, { whitelist: true });
-        toast("Case discounted as false positive — Cleared.", "ok");
+        toast("Case discounted as false positive - Cleared.", "ok");
       } else {
         await API.changeStatus(c.id, "To Be Reviewed", justification);
         toast("Case sent back to the analyst for further review.", "ok");
@@ -2584,7 +2576,7 @@
       case "screen":
         return e.hit_count > 0
           ? `Analyst ${actor} executed screening on ${e.subject} (${e.match_percent}% match)`
-          : `Analyst ${actor} screened ${e.subject} — no match`;
+          : `Analyst ${actor} screened ${e.subject} - no match`;
       case "disposition":
         return `Case ${e.case_id || ""} dispositioned by ${actor}`.trim();
       case "escalation":
@@ -2626,7 +2618,7 @@
     const local = readActivity().map((e) => ({
       text: e.text, ts: new Date(e.at).toISOString(), kind: e.kind,
     }));
-    // the same action arrives twice (local click-time log + server feed) — collapse identical text landing in the same minute
+    // the same action arrives twice (local click-time log + server feed) - collapse identical text landing in the same minute
     const seen = new Set();
     const merged = [...server, ...local]
       .filter((e) => e.text)
@@ -2639,7 +2631,7 @@
       })
       .slice(0, 12);
     if (!merged.length) {
-      feed.innerHTML = `<div class="activity-empty">No recent activity yet — run a screening to see it stream here.</div>`;
+      feed.innerHTML = `<div class="activity-empty">No recent activity yet - run a screening to see it stream here.</div>`;
       return;
     }
     feed.innerHTML = merged
@@ -2817,7 +2809,7 @@
       <div class="member-id">
         <div class="avatar sm">${escapeHtml(initials)}</div>
         <div class="member-meta">
-          <strong>${escapeHtml(u.display_name || "—")}</strong>
+          <strong>${escapeHtml(u.display_name || "-")}</strong>
           <span>${escapeHtml(u.email)}</span>
         </div>
       </div>
@@ -2871,7 +2863,7 @@
       const code = $("#joinCode").textContent;
       navigator.clipboard?.writeText(code).then(
         () => toast("Join code copied.", "ok"),
-        () => toast("Copy failed — code is " + code, "err")
+        () => toast("Copy failed - code is " + code, "err")
       );
     });
     $$("[data-approve]", el).forEach((b) =>
@@ -2890,7 +2882,7 @@
       row.style.opacity = "0";
       row.style.transform = "translateX(12px)";
       const name = (res.user && res.user.display_name) || "User";
-      toast(action === "approve" ? `${name} approved — access granted.` : `${name} declined.`,
+      toast(action === "approve" ? `${name} approved - access granted.` : `${name} declined.`,
             action === "approve" ? "ok" : "err");
       logActivity(action === "approve"
         ? `Admin ${currentUserName()} approved user registration for ${res.user.email}`
@@ -2911,13 +2903,12 @@
   /* Gatekeeping: a not-yet-approved session must never reach the console.
      Bounce it back to the auth page, which shows the locked greeting. */
   function enforceAccess() {
-    // auth-guard.js (loaded in <head>) already redirects unauthenticated visitors
-    // before this script runs; this is a defense-in-depth re-check, not the primary gate.
+    // auth-guard.js (loaded in <head>) already redirects unauthenticated visitors before this script runs; this is a defense-in-depth re-check, not the primary gate.
     if (!API || !API.isAuthenticated()) {
       window.location.href = "../login_signup_page/login_signup.html";
       return false;
     }
-    // System Admins do not participate in screening — send them to their console.
+    // System Admins do not participate in screening - send them to their console.
     if (API.isSystemAdmin && API.isSystemAdmin()) {
       window.location.href = "../system_admin_page/system_admin.html";
       return false;
@@ -2936,7 +2927,7 @@
       if (grp) grp.hidden = false;
       refreshPendingCount();
     }
-    // brand subtitle stays "SCREENING TOOL" — tenant names live in the sidebar footer, not the brand block
+    // brand subtitle stays "SCREENING TOOL" - tenant names live in the sidebar footer, not the brand block
   }
 
   /* Bfcache guard: DOMContentLoaded does NOT re-fire when the browser

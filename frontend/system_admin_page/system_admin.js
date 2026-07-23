@@ -14,7 +14,7 @@
       return false;
     }
     if (!API.isSystemAdmin()) {
-      // A Company Admin / User has no business here — send them to their app.
+      // A Company Admin / User has no business here - send them to their app.
       window.location.replace(DASH_URL);
       return false;
     }
@@ -27,7 +27,7 @@
   }
 
   function relTime(ts) {
-    if (!ts) return "—";
+    if (!ts) return "-";
     const d = new Date(ts.replace(" ", "T") + "Z");
     if (isNaN(d)) return esc(ts);
     const secs = Math.floor((Date.now() - d.getTime()) / 1000);
@@ -97,7 +97,7 @@
           sub: `${p.pending_requests ?? 0} pending request(s)` },
         { label: "Local AI engine", ai: true,
           value: `<span class="sa-dot sa-dot--${up ? "up" : "down"}"></span>${engineText}`,
-          sub: up ? `Ollama online · ${esc(ai.engine || "")}` : "Ollama offline — graceful fallback active" },
+          sub: up ? `Ollama online · ${esc(ai.engine || "")}` : "Ollama offline - graceful fallback active" },
       ];
       $("#sa-metrics").innerHTML = tiles.map((t) => `
         <div class="sa-tile${t.ai ? " sa-tile--ai" : ""}">
@@ -131,7 +131,7 @@
         return `<tr>
           <td>${esc(r.requested_name)}</td>
           <td><code>${esc(r.contact_email)}</code></td>
-          <td>${r.requested_code ? `<code>${esc(r.requested_code)}</code>` : "—"}</td>
+          <td>${r.requested_code ? `<code>${esc(r.requested_code)}</code>` : "-"}</td>
           <td>${relTime(r.created_at)}</td>
           <td><span class="sa-badge sa-badge--${esc(r.status)}">${esc(r.status)}</span></td>
           <td class="sa-actions-col">${actions}</td>
@@ -149,7 +149,7 @@
       const res = await API.sysApprove(id);
       const emailNote = res.email_sent
         ? "An invitation email was sent to the Company Admin."
-        : "Email delivery isn't configured here — share the activation link below with the Company Admin.";
+        : "Email delivery isn't configured here - share the activation link below with the Company Admin.";
       openModal(`
         <div class="sa-kv"><div class="sa-kv__label">Company</div>${esc(res.company.name)} &nbsp;·&nbsp; <code>${esc(res.company.id)}</code></div>
         <div class="sa-kv"><div class="sa-kv__label">Join code</div><code>${esc(res.company.code)}</code></div>
@@ -164,7 +164,7 @@
       copyBtn && copyBtn.addEventListener("click", () => {
         navigator.clipboard?.writeText(res.registration_link).then(
           () => { copyBtn.textContent = "Copied"; },
-          () => toast("Copy failed — select the link manually.", "error"));
+          () => toast("Copy failed - select the link manually.", "error"));
       });
       toast("Tenant provisioned.", "success");
       await Promise.all([loadRequests(), loadCompanies(), loadMetrics()]);
@@ -219,7 +219,7 @@
     btn.disabled = true;
     try {
       await API.sysToggleCompany(id, to);
-      toast(to === "suspended" ? "Company suspended — all its users are now blocked." : "Company reactivated.",
+      toast(to === "suspended" ? "Company suspended - all its users are now blocked." : "Company reactivated.",
             to === "suspended" ? "error" : "success");
       await Promise.all([loadCompanies(), loadMetrics()]);
     } catch (err) {

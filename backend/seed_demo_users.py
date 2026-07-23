@@ -2,7 +2,7 @@
 Seed a couple of 'pending' coworkers under the first (demo) company so the Admin
 Terminal has something to review out of the box.
 
-Idempotent — safe to run repeatedly. Run from the backend/ directory:
+Idempotent - safe to run repeatedly. Run from the backend/ directory:
 
     python3 seed_demo_users.py
 """
@@ -27,7 +27,7 @@ def run() -> None:
             "SELECT * FROM companies ORDER BY created_at LIMIT 1"
         ).fetchone()
     if not company:
-        print("No company exists yet — sign up an admin first, then re-run.")
+        print("No company exists yet - sign up an admin first, then re-run.")
         return
     company = dict(company)
     print(f"Seeding pending coworkers into company '{company['name']}' (code {company['code']})")
@@ -35,13 +35,11 @@ def run() -> None:
     added = 0
     for email, name in DEMO_PENDING:
         if db.get_user(email):
-            print(f"  · {email} already exists — skipping")
+            print(f"  · {email} already exists - skipping")
             continue
         db.create_user(
             email=email, display_name=name, company=company["name"],
-            # These fixtures exist only to populate the Admin Terminal's pending
-            # queue — nobody ever logs in as them, so the password is a random
-            # throwaway rather than a publishable literal.
+            # These fixtures exist only to populate the Admin Terminal's pending queue - nobody ever logs in as them, so the password is a random throwaway rather than a publishable literal.
             password_hash=hash_password(secrets.token_urlsafe(24)),
             role="analyst", company_id=company["id"], status="pending",
         )

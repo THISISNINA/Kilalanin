@@ -9,7 +9,7 @@ from .security import verify_token
 
 
 def is_system_tenant(company_id: str | None) -> bool:
-    # The one sanctioned way to ask "is this the global admin scope?" — callers test this instead of NULL.
+    # The one sanctioned way to ask "is this the global admin scope?" - callers test this instead of NULL.
     return company_id == config.SYSTEM_TENANT_ID
 
 
@@ -44,7 +44,7 @@ def require_active(authorization: str | None = Header(default=None)) -> dict:
         )
     cid = user.get("company_id")
     if not cid:
-        # every account carries a tenant post-refactor; a tenant-less token is a forgery or stale leftover — fail closed
+        # every account carries a tenant post-refactor; a tenant-less token is a forgery or stale leftover - fail closed
         raise HTTPException(
             status_code=401,
             detail="Session is not bound to a tenant. Please sign in again.",
@@ -78,7 +78,7 @@ def require_admin(authorization: str | None = Header(default=None)) -> dict:
     if not user["company_id"]:
         raise HTTPException(status_code=403, detail="Administrator is not bound to a company.")
     if is_system_tenant(user["company_id"]):
-        # the sentinel is not a customer tenant — it has no users, settings, or cases to administer
+        # the sentinel is not a customer tenant - it has no users, settings, or cases to administer
         raise HTTPException(
             status_code=403,
             detail="The platform tenant has no company administration surface.",

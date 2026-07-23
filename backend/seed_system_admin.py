@@ -1,7 +1,7 @@
 """
 Provision (or reset) the platform System (Super) Admin account.
 
-Idempotent — re-running updates the password/flag. Run from the backend/ dir:
+Idempotent - re-running updates the password/flag. Run from the backend/ dir:
 
     python3 seed_system_admin.py                       # uses config defaults / env
     KILALA_SYSADMIN_EMAIL=root@acme.com \
@@ -9,7 +9,7 @@ Idempotent — re-running updates the password/flag. Run from the backend/ dir:
 
 The System Admin is bound to the reserved sentinel tenant
 (config.SYSTEM_TENANT_ID = "SYSTEM_0000_GLOBAL_ADMIN") rather than a NULL
-company_id, and carries is_system_admin=1 — so it is fully separated from
+company_id, and carries is_system_admin=1 - so it is fully separated from
 Company Admin / Company User accounts while never creating an "unowned" row that
 a mistaken tenant filter could expose.
 

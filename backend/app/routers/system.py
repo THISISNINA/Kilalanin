@@ -15,7 +15,7 @@ the *lifecycle of companies* on the platform:
     POST /api/v1/system/companies/{company_id}/toggle-status – suspend / reactivate
     GET  /api/v1/system/metrics                        – platform analytics + AI health
 
-PRIVACY: the System Admin surface never exposes client screening data — only
+PRIVACY: the System Admin surface never exposes client screening data - only
 platform metadata (tenant status, user counts, aggregate volumes). This keeps the
 super-admin role GDPR / AML privacy-compliant.
 """
@@ -161,7 +161,7 @@ def toggle_status(company_id: str, body: ToggleStatusIn | None = None,
     """Suspend or reactivate an entire company. Suspension blocks access for every
     user matching that company_id immediately (enforced in deps.require_active)."""
     if is_system_tenant(company_id):
-        # Not a customer tenant — suspending it would lock every Super Admin out of this very console.
+        # Not a customer tenant - suspending it would lock every Super Admin out of this very console.
         raise HTTPException(
             status_code=400,
             detail="The reserved platform tenant cannot be suspended or reactivated.",

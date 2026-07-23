@@ -1,4 +1,4 @@
-"""Cross-process cache invalidation via a SQLite outbox table — not Redis, since every worker already shares this single-host durable database; an AUTOINCREMENT id cursor (not a timestamp) avoids dropping same-second events, and a missed event is survivable because it's layered on cache.py's TTL, never a correctness dependency."""
+"""Cross-process cache invalidation via a SQLite outbox table - not Redis, since every worker already shares this single-host durable database; an AUTOINCREMENT id cursor (not a timestamp) avoids dropping same-second events, and a missed event is survivable because it's layered on cache.py's TTL, never a correctness dependency."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ log = logging.getLogger("kilalanin.invalidation")
 
 TENANT_STATUS = "tenant_status"
 
-# Diagnostics only — events are NOT filtered by origin; applying your own published event is a no-op on an already-dropped key.
+# Diagnostics only - events are NOT filtered by origin; applying your own published event is a no-op on an already-dropped key.
 ORIGIN = str(os.getpid())
 
 _handlers: dict[str, list[Callable[[str], None]]] = {}
@@ -65,7 +65,7 @@ def poll_once(conn) -> int:
             try:
                 handler(r["key"])
             except Exception:
-                # One bad handler must not stall the cursor — everything behind it would stop being delivered.
+                # One bad handler must not stall the cursor - everything behind it would stop being delivered.
                 log.exception(
                     "invalidation handler failed (channel=%s key=%s)", r["channel"], r["key"]
                 )
@@ -73,7 +73,7 @@ def poll_once(conn) -> int:
         n += 1
 
     with _state_lock:
-        _cursor = max(_cursor, seen)  # only ever move forward — a concurrent resync() may have jumped ahead
+        _cursor = max(_cursor, seen)  # only ever move forward - a concurrent resync() may have jumped ahead
     return n
 
 
@@ -97,7 +97,7 @@ def _listen(connect_factory: Callable[[], object], interval: float, retention: i
             conn = connect_factory()
             try:
                 poll_once(conn)
-                # Every worker reaps (redundant but self-healing — no leader election); spaced at half the retention window.
+                # Every worker reaps (redundant but self-healing - no leader election); spaced at half the retention window.
                 if ticks * interval - last_prune >= retention / 2:
                     prune(conn, retention)
                     last_prune = ticks * interval
@@ -105,14 +105,14 @@ def _listen(connect_factory: Callable[[], object], interval: float, retention: i
                 conn.close()
         except Exception:
             # Never let the loop die: a silent exit degrades the tenant cutoff back to the bare TTL with nothing logged.
-            log.exception("cache invalidation poll failed — retrying next tick")
+            log.exception("cache invalidation poll failed - retrying next tick")
 
 
 def start(connect_factory: Callable[[], object]) -> bool:
     """Begin listening for sibling workers' invalidations. Idempotent. `connect_factory` is injected (db.connect) so this module never imports db."""
     global _thread
     if not config.CACHE_SYNC_ENABLED:
-        log.info("Cache sync disabled — invalidation bounded by TTL (%.0fs)",
+        log.info("Cache sync disabled - invalidation bounded by TTL (%.0fs)",
                  config.TENANT_STATUS_TTL)
         return False
     with _state_lock:
@@ -150,7 +150,7 @@ def stop(timeout: float = 2.0) -> None:
 
 
 def reset_for_tests() -> None:
-    """Drop all listener state — handlers, cursor, thread."""
+    """Drop all listener state - handlers, cursor, thread."""
     global _cursor
     stop()
     with _state_lock:

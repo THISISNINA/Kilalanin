@@ -1,4 +1,4 @@
-# Kilalanin — production image (single container: FastAPI API + bundled UI)
+# Kilalanin - production image (single container: FastAPI API + bundled UI)
 # Build context is the repo root:  docker build -t kilalanin .
 # python:3.12-slim avoids brand-new-wheel compatibility lag (e.g. 3.14).
 FROM python:3.12-slim

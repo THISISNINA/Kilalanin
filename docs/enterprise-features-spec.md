@@ -1,4 +1,4 @@
-# Kilalanin — Enterprise Feature Specification
+# Kilalanin - Enterprise Feature Specification
 ### World-Check / LexisNexis-grade roadmap: schema + UI configuration drafts
 
 Status: **DRAFT for review** · Author: engineering · Date: 2026-07-16
@@ -7,11 +7,11 @@ This document drafts the database schema and UI configuration for the four
 enterprise enhancements (spec §6). Everything below follows the platform's
 existing conventions:
 
-* SQLite, single host, WAL — scale by uvicorn worker **processes**, never
+* SQLite, single host, WAL - scale by uvicorn worker **processes**, never
   multiple machines. All new tables get an `AUTOINCREMENT` integer PK or a
   generated TEXT id consistent with `backend/schema.sql`.
 * Tenant isolation via `company_id` FK on every analyst-facing row (the
-  `SYSTEM_0000_GLOBAL_ADMIN` sentinel applies — no NULL `company_id`).
+  `SYSTEM_0000_GLOBAL_ADMIN` sentinel applies - no NULL `company_id`).
 * PII columns encrypted with `crypto.encrypt_field` (as `entities` does today).
 * Every analyst action appended to the hash-chained `audit_log`.
 * Cross-process cache invalidation through the `cache_invalidations` outbox.
@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS idx_am_category  ON adverse_media_hits(company_id, ri
 sub-task queries the news providers → each result goes through one local-LLM
 call: *"Is this article about {subject}? Which risk category? Adverse?"* →
 rows inserted with `relevance` + `risk_category`. The AI semaphore in
-`jobs.py` already bounds concurrent LLM calls — reuse it.
+`jobs.py` already bounds concurrent LLM calls - reuse it.
 
 ### UI configuration
 
@@ -99,7 +99,7 @@ ALTER TABLE entities ADD COLUMN pep_until TEXT;          -- NULL while in office
 --   Tier 1: Heads of State/Government, Cabinet, party leadership, SOE chiefs
 --   Tier 2: Senior judiciary, military brass, ambassadors, central bankers
 --   Tier 3: Regional/local government, municipal officials
---   (+ RCA: relatives & close associates — carried as pep_role='RCA of <name>')
+--   (+ RCA: relatives & close associates - carried as pep_role='RCA of <name>')
 ```
 
 ### Risk-engine hook
@@ -126,7 +126,7 @@ HIGH. Extend the override matrix with the PEP tier:
 ## 3. Ultimate Beneficial Owner (UBO) Graph Mapping
 
 New capability: corporate hierarchy + ownership edges, with sanction
-propagation (>25% ownership by a sanctioned party ⇒ flag the entity — the
+propagation (>25% ownership by a sanctioned party ⇒ flag the entity - the
 OFAC "50 Percent Rule" generalized to the EU 25% UBO threshold).
 
 ### Schema
@@ -170,7 +170,7 @@ entity **UBO-SANCTIONED** and injects a `SANCTIONS`-category MatchResult
 ### UI configuration
 
 * Corporate case deep-dive gains a **"Ownership Graph"** tab beside
-  Google/AI Search: an SVG tree (no external libs — same self-contained
+  Google/AI Search: an SVG tree (no external libs - same self-contained
   constraint as the rest of the SPA), nodes colored by status
   (sanctioned = red ring, PEP = amber ring), edge labels showing `%`.
 * Node click → side card with the party's screening shortcut ("Screen this
@@ -187,19 +187,19 @@ DISPOSITION, ESCALATION, STATUS_CHANGE, MONITOR_*, WHITELIST_ADD…), the
 per-case timeline in the case deep-dive, and mandatory justifications on
 every disposition. Two gaps to close:
 
-1. **Match-level dismissal reasons** — `dispositions.match_entity_id`
+1. **Match-level dismissal reasons** - `dispositions.match_entity_id`
    exists; ensure the *justification text* is always match-scoped ("dismissed
    match 3 as False Positive due to birthdate mismatch") and surfaced in
    the timeline (done in the case view today; keep it mandatory in bulk
    Close Selected/Close All).
-2. **PDF embedding** — `reports/pdf.py` gains a final section:
+2. **PDF embedding** - `reports/pdf.py` gains a final section:
 
 ```
 CASE AUDIT TRAIL (tamper-evident, SHA-256 hash-chained)
 #  seq  timestamp (UTC)      actor        action                justification
-1  14   2026-07-16 03:12:09  N. Nailon    Screening performed   —
+1  14   2026-07-16 03:12:09  N. Nailon    Screening performed   -
 2  15   2026-07-16 03:14:31  N. Nailon    Match dismissed (FP)  birthdate mismatch (1965 vs 1978)
-3  16   2026-07-16 03:15:02  N. Nailon    Case escalated        MLRO review — 100% OFAC SDN hit
+3  16   2026-07-16 03:15:02  N. Nailon    Case escalated        MLRO review - 100% OFAC SDN hit
 Chain head: 4f2a…e9  ·  verified at export time (audit.verify_chain)
 ```
 

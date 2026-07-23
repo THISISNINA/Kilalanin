@@ -8,8 +8,8 @@ Results are returned as distinct "media hits" the frontend renders as risk cards
 
 News sourcing is pluggable (`news_providers.py`): a configured chain is tried in
 order and the first provider that returns results wins. A `report` callback lets
-the caller (the async job) stream human-readable progress — including which
-provider is being tried — to the UI.
+the caller (the async job) stream human-readable progress - including which
+provider is being tried - to the UI.
 
 Classification degrades to a deterministic keyword classifier when no
 ANTHROPIC_API_KEY is set, so the module always returns useful output.
@@ -47,7 +47,7 @@ def search_news(name: str, *, limit: int = 8, report: Reporter = _noop) -> tuple
             return articles, {"key": provider.key, "label": provider.label}
         # Note the fall-through so the UI can show "GDELT empty → RSS fallback".
         if i + 1 < len(chain):
-            report(f"{provider.label} returned nothing — falling back to {chain[i + 1].label}…")
+            report(f"{provider.label} returned nothing - falling back to {chain[i + 1].label}…")
     return [], {"key": "none", "label": chain[-1].label if chain else "none"}
 
 

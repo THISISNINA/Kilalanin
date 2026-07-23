@@ -6,7 +6,7 @@ lower bound; disposition-driven KPIs (false positives closed, escalations) come
 straight from the analyst workflow tables, so status changes made in the case
 workspace are reflected here immediately.
 
-Tenant-scoped (any active company user via `require_active`) — carries no
+Tenant-scoped (any active company user via `require_active`) - carries no
 ingestion/system-health data. That's platform-internal architecture info, not
 a client's own screening metrics, so it's restricted to the System Admin
 surface (`GET /api/v1/system/metrics`, `require_system_admin`).

@@ -1,4 +1,4 @@
-# Kilalanin — Screening API
+# Kilalanin - Screening API
 
 A decoupled, API-driven AML/CFT screening platform. **All screening data,
 matching logic and AI classification live on this backend.** The static
@@ -6,7 +6,7 @@ frontend (in the repo root) is a thin client that sends search terms to the API
 and renders the returned metrics, compliance narratives and risk levels.
 
 > **Framework tool, not a decision-maker.** The engine provides data and
-> recommendations and flags escalation. It **never auto-clears or auto-blocks** —
+> recommendations and flags escalation. It **never auto-clears or auto-blocks** -
 > final disposition is always a human analyst's determination.
 
 ---
@@ -32,7 +32,7 @@ and renders the returned metrics, compliance narratives and risk levels.
                                             └── SQLite (→ Postgres) ──────────┘
 ```
 
-- **In transit:** TLS 1.3 — terminate at a reverse proxy (nginx/Caddy) or run
+- **In transit:** TLS 1.3 - terminate at a reverse proxy (nginx/Caddy) or run
   `uvicorn ... --ssl-keyfile --ssl-certfile`. See §7.
 - **At rest:** AES-256-GCM field encryption for PII identifiers (`app/crypto.py`).
 
@@ -46,9 +46,9 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt          # optional: core runs on stdlib alone
 cp .env.example .env                       # optional; sane defaults otherwise
 
-# Option A — demo seed (offline, instant):
+# Option A - demo seed (offline, instant):
 python3 -m app.seed
-# Option B — REAL data from live official sources into the local cache:
+# Option B - REAL data from live official sources into the local cache:
 python3 -m app.ingestion.bootstrap         # OFAC, UN, UK, US CSL, FBI, …
 
 uvicorn app.main:app --reload              # API at http://localhost:8000  (docs at /docs)
@@ -91,7 +91,7 @@ python3 tests/test_core.py     # fuzzy matching, threshold engine, risk scoring,
 
 The app deploys as **one container**: the FastAPI backend serves both the API
 (`/v1/*`, `/health`, `/docs`) and the static UI (everything else) on a single
-origin — so there's no CORS setup and no API URL to hardcode. The frontend
+origin - so there's no CORS setup and no API URL to hardcode. The frontend
 resolves its API base automatically: `localhost:8000` in local dev (port 5500 /
 `file://`), else **same-origin** in production. Verified: `/` redirects to the
 login page and `/screening/index.html`, `/shared/api-client.js`, `/v1/*` all
@@ -100,7 +100,7 @@ serve from one host.
 ```bash
 ./run.sh deploy            # ensures Dockerfile + .dockerignore, prints the checklist
 # then, from a git repo linked to SnapDeploy:
-git push snapdeploy main   # (or: snapdeploy deploy) — streams the AWS build logs
+git push snapdeploy main   # (or: snapdeploy deploy) - streams the AWS build logs
 ```
 
 Root **`Dockerfile`** (build context = repo root, `python:3.12-slim`) installs
@@ -108,7 +108,7 @@ Root **`Dockerfile`** (build context = repo root, `python:3.12-slim`) installs
 `uvicorn app.main:app --port ${PORT:-8000}` (honors the platform-injected `$PORT`).
 
 **Set `KILALA_ENV=production` in production.** With it set, the app *refuses to
-start* if any secret below is still on its dev default — it does not merely warn.
+start* if any secret below is still on its dev default - it does not merely warn.
 The same check gates `seed_system_admin.py`, which exits non-zero rather than
 provisioning the platform's most privileged account with a published password.
 Without `KILALA_ENV`, the identical findings are logged as warnings so local
@@ -117,24 +117,24 @@ development is unaffected.
 | Var | Why |
 |---|---|
 | `KILALA_ENV=production` | enforce the secrets policy (fail closed instead of warn) |
-| `KILALA_JWT_SECRET` | strong random secret — else bearer tokens are forgeable |
-| `KILALA_DATA_KEY` | base64 32-byte AES key for PII-at-rest — else a dev key is used |
-| `KILALA_SYSADMIN_PASSWORD` | strong, unique — the default is public in this repo |
-| `ANTHROPIC_API_KEY` | optional — live Claude narratives / media classification |
-| `KILALA_BOOTSTRAP=1` | optional — pull real watchlist data on first boot |
-| `REDIS_URL` | optional — shared async-job store across instances |
+| `KILALA_JWT_SECRET` | strong random secret - else bearer tokens are forgeable |
+| `KILALA_DATA_KEY` | base64 32-byte AES key for PII-at-rest - else a dev key is used |
+| `KILALA_SYSADMIN_PASSWORD` | strong, unique - the default is public in this repo |
+| `ANTHROPIC_API_KEY` | optional - live Claude narratives / media classification |
+| `KILALA_BOOTSTRAP=1` | optional - pull real watchlist data on first boot |
+| `REDIS_URL` | optional - shared async-job store across instances |
 | `KILALA_DB` | point at a mounted volume for durable cases/audit (SQLite in-container is ephemeral on redeploy) |
 
 ### Public demo mode (recruiter-safe showcase)
 
-One shared, publicly-advertised login — but every visitor who signs in gets a
+One shared, publicly-advertised login - but every visitor who signs in gets a
 **private, in-memory workspace**: concurrent visitors never see each other's
 cases or burn each other's screening quota, nothing demo-scoped is ever written
 to the persistent database, and logging out (or going idle) resets the
 workspace to pristine default seeds. Sign-ups are disabled while demo mode is
 on, and the login page displays the demo credentials automatically.
 
-The credentials are read from the environment at runtime — **this repository
+The credentials are read from the environment at runtime - **this repository
 contains no secrets**. Demo mode is meant for public hosting, so it enforces
 the full production secrets policy at boot: with `KILALA_DEMO_MODE=1` the app
 **refuses to start** if `DEMO_EMAIL`/`DEMO_PASSWORD` are missing or if
@@ -144,8 +144,8 @@ on their repo-published dev defaults.
 | Var | Default | Why |
 |---|---|---|
 | `KILALA_DEMO_MODE=1` | off | enable demo mode (disables `/v1/auth/signup`) |
-| `DEMO_EMAIL` | — | the advertised demo login (also accepts `KILALA_DEMO_EMAIL`) |
-| `DEMO_PASSWORD` | — | its password (also accepts `KILALA_DEMO_PASSWORD`) |
+| `DEMO_EMAIL` | - | the advertised demo login (also accepts `KILALA_DEMO_EMAIL`) |
+| `DEMO_PASSWORD` | - | its password (also accepts `KILALA_DEMO_PASSWORD`) |
 | `KILALA_DEMO_SCREEN_LIMIT` | `3` | screenings allowed per visitor session |
 | `KILALA_DEMO_SESSION_TTL` | `3600` | idle seconds before an abandoned workspace is reaped |
 | `KILALA_DEMO_MAX_SESSIONS` | `50` | concurrent-workspace cap (bounds memory) |
@@ -191,7 +191,7 @@ to the API host on each page and add that origin to `KILALA_CORS_ORIGINS`.
 | GET    | `/v1/cases/{id}/dispositions` | Disposition history |
 | POST   | `/v1/media`                   | Submit a live adverse-media screen (async job) → `job_id` |
 | GET    | `/v1/media/{job_id}`          | Poll the media job → classified news risk cards when done |
-| POST   | `/v1/whitelist`               | "Good Guy" whitelist — suppress future alerts |
+| POST   | `/v1/whitelist`               | "Good Guy" whitelist - suppress future alerts |
 | GET    | `/v1/whitelist`               | List whitelist entries |
 | DELETE | `/v1/whitelist/{id}`          | Remove a whitelist entry |
 | GET    | `/v1/audit`                   | Recent ledger entries (or by resource) |
@@ -262,28 +262,28 @@ async function runScreening(formData, submitBtn) {
 
 **Screening Workspace** (`frontend/screening/`) is the primary multi-mode UI:
 
-- **Individual** — side-by-side subject-vs-watchlist comparison that highlights
+- **Individual** - side-by-side subject-vs-watchlist comparison that highlights
   matching fields (green) and missing identifiers (amber), with an AI narrative
   per hit and a threshold slider (0.60–0.95).
-- **Corporate** — entity name / country of registration / registry code, plus a
+- **Corporate** - entity name / country of registration / registry code, plus a
   "strip low-value words (Ltd, Inc, Co)" toggle that maps to the matching
   engine's noise filter.
-- **Batch** — drag-and-drop CSV/JSON, client-side chunking to `/v1/screen/batch`
+- **Batch** - drag-and-drop CSV/JSON, client-side chunking to `/v1/screen/batch`
   with a live progress bar, a processed / alerts / clear / escalations summary,
   and a downloadable flagged-review queue.
-- **Source lineage** — a "Matched Targets" panel listing every list each matched
+- **Source lineage** - a "Matched Targets" panel listing every list each matched
   identity appears on (multi-source hits highlighted), over un-blended records.
-- **Live adverse-media cards** — rendered under the watchlist hits after an
+- **Live adverse-media cards** - rendered under the watchlist hits after an
   on-demand `/v1/media` call: risk level, AI categories, source, URL and summary.
-- **Inline disposition controls** — every result card and media card carries
+- **Inline disposition controls** - every result card and media card carries
   "Close as False Positive" (prompts a required compliance rationale), "Confirm
   True Match" and "Escalate Case" buttons that write straight to the backend and
   immediately move the Dashboard KPIs (verified: FP counter 0→1 on click).
-- **Case workspace drawer** — the same dispositions with mandatory justification,
+- **Case workspace drawer** - the same dispositions with mandatory justification,
   "Escalate to Compliance Officer", a Good-Guy whitelist toggle, and a read-only
   **audit-trail view** showing each SHA-256 entry hash and chain-verify status.
 
-**Compliance Dashboard** (`frontend/dashboard/`) — a management overview that
+**Compliance Dashboard** (`frontend/dashboard/`) - a management overview that
 pulls `/v1/analytics`: Day/Month/Year/All-time filter; KPI cards for Total
 Screenings (by mode), Alert Generation Rate, False Positives Closed, True
 Matches Escalated; a risk-distribution breakdown; and a System Health panel
@@ -299,13 +299,13 @@ Other wired pages: `login_signup` (real auth + redirect to the workspace),
 
 Full DDL in [`schema.sql`](schema.sql). Key tables:
 
-- **entities / entity_names** — normalized watchlist store (target 68k+ across
+- **entities / entity_names** - normalized watchlist store (target 68k+ across
   all sanctions sources); aliases indexed by a pre-normalized column.
-- **screenings / matches** — cases and their scored hits + AI narratives.
-- **monitoring** — ongoing re-screen schedules.
-- **settings** — per-org risk appetite (weights, level cut-offs, enabled modules,
+- **screenings / matches** - cases and their scored hits + AI narratives.
+- **monitoring** - ongoing re-screen schedules.
+- **settings** - per-org risk appetite (weights, level cut-offs, enabled modules,
   regulatory scope).
-- **audit_log** — the tamper-evident ledger.
+- **audit_log** - the tamper-evident ledger.
 
 **SHA-256 hash chain** (`app/audit/ledger.py`): each row stores
 
@@ -323,14 +323,14 @@ suite's tamper case.
 
 ## 6. Matching & risk engine
 
-`app/matching/` — pure stdlib, unit-tested:
+`app/matching/` - pure stdlib, unit-tested:
 
-- **fuzzy.py** — `normalise()` (accent/punct/case fold), `jaro_winkler()`,
+- **fuzzy.py** - `normalise()` (accent/punct/case fold), `jaro_winkler()`,
   `levenshtein_ratio()`, `token_sort_ratio()`, and a composite `similarity()`.
-- **engine.py** — `screen(subject, candidates, threshold)`; threshold clamped to
+- **engine.py** - `screen(subject, candidates, threshold)`; threshold clamped to
   `[0.60, 0.95]`; scores aliases; computes identifier overlap (matched vs
   missing) to drive homonym escalation.
-- **risk.py** — `assess()` → composite 0-100 score and level
+- **risk.py** - `assess()` → composite 0-100 score and level
   `CRITICAL/HIGH/MEDIUM/LOW/CLEAR`, using configurable category weights and
   confidence factors. Missing strong identifiers (DOB/passport) force the
   escalation path. Emits a recommendation; never auto-clears/auto-blocks.
@@ -344,16 +344,16 @@ contribution(match) = score * category_weight * identifier_confidence_factor
 
 ## 7. Regulatory framework & data privacy
 
-- **Encryption at rest** — `app/crypto.py` AES-256-GCM on passport/national-ID/
+- **Encryption at rest** - `app/crypto.py` AES-256-GCM on passport/national-ID/
   DOB fields (needs `cryptography`; loud plaintext fallback in dev). Key from
   `KILALA_DATA_KEY` (KMS-managed in prod).
-- **Encryption in transit** — TLS 1.3 at the edge:
+- **Encryption in transit** - TLS 1.3 at the edge:
   `uvicorn app.main:app --ssl-keyfile key.pem --ssl-certfile cert.pem` or a
   reverse proxy configured for TLS 1.3 only.
-- **AML/CFT field mapping** — `settings.regulatory_scope` maps to US BSA/AML,
+- **AML/CFT field mapping** - `settings.regulatory_scope` maps to US BSA/AML,
   EU AMLD 4/5/6, UK MLR, FATF, AU AML/CTF, NZ AML/CFT. Risk appetite (thresholds,
   weights, enabled modules) is customer-configurable via `PATCH /v1/settings`.
-- **GDPR posture** — PII isolated + encrypted; the audit ledger records every
+- **GDPR posture** - PII isolated + encrypted; the audit ledger records every
   access/action for accountability. (Data-subject workflows are out of scope for
   this reference build.)
 
@@ -361,8 +361,8 @@ contribution(match) = score * category_weight * identifier_confidence_factor
 
 ## 8. Ingestion modules
 
-Screening always runs against the **local database cache** — never against a
-live agency site — so a source being down never affects screening. The daily
+Screening always runs against the **local database cache** - never against a
+live agency site - so a source being down never affects screening. The daily
 worker keeps that cache fresh, fault-tolerantly:
 
 ```
@@ -382,30 +382,30 @@ download → local staging file → parse → validate → dated snapshot → de
 | FBI Most Wanted | JSON | ✅ (paginated API; page ingested) |
 | EU direct, CH SECO, FR Trésor, CA SEMA, AU DFAT, NZ MFAT | varies | registered; parser stubs (EU coverage comes via US CSL). A stub logs `partial` and never touches the cache. |
 
-**Fault-tolerance — the cache is never wiped or screening halted:**
+**Fault-tolerance - the cache is never wiped or screening halted:**
 - Network error / timeout / HTTP error → logged, **cache preserved**.
 - Empty / unparseable download → logged, cache preserved.
-- **Suspicious-shrink guard** — a populated source that collapses below `KILALA_SHRINK_GUARD` (default 50%) is refused as a likely truncated download.
+- **Suspicious-shrink guard** - a populated source that collapses below `KILALA_SHRINK_GUARD` (default 50%) is refused as a likely truncated download.
 - Each source is independently fail-safe, so one failure never aborts the others.
 
-**Delta processing** (`app/ingestion/delta.py`) — every cycle hashes each record
+**Delta processing** (`app/ingestion/delta.py`) - every cycle hashes each record
 and writes only additions / removals / updates (delistings deleted so they stop
 matching). Verified: re-running unchanged OFAC SDN performed **0 writes**
 (19,143 unchanged). Counts logged to `ingestion_deltas` + the audit ledger.
 
-**Daily backups** — each successful download is copied to
+**Daily backups** - each successful download is copied to
 `data/snapshots/<source>-<YYYYMMDD>.raw` (retention `KILALA_SNAPSHOT_RETENTION`
 days), so you always have the last-good raw file per source.
 
-**Multi-source lineage (no de-duplication)** — overlapping records are never
+**Multi-source lineage (no de-duplication)** - overlapping records are never
 blended. The same person on OFAC, UN and the UAE list stays three distinct rows
 (distinct `entities.id`), and the engine returns a match per source. Each screen
 result also carries `match_groups`: matches grouped by name so the UI shows
 *every list a name appears on* (e.g. `Matched Targets: [UN Security Council,
-UAE Local List]`) — Dun & Bradstreet-style lineage over un-merged records.
+UAE Local List]`) - Dun & Bradstreet-style lineage over un-merged records.
 Verified live: "…AL-NU'AYMI" resolved to both UN SC and the UAE Local List.
 
-**Live adverse media** (`app/media.py`) — runs as a **true background job**
+**Live adverse media** (`app/media.py`) - runs as a **true background job**
 (`app/jobs.py`): `POST /v1/media` submits and returns a `job_id` (202);
 `GET /v1/media/{job_id}` polls status + a live `detail` stage until done, so the
 request path never blocks and the UI shows real progress. Headlines are
@@ -413,7 +413,7 @@ classified in a single batched Claude call (`ai.classify_media_batch`) across th
 15+ risk categories, degrading to a deterministic keyword classifier without an
 API key. Verified live (Wirecard, Danske Bank → fraud / money-laundering).
 
-**Pluggable news providers** (`app/news_providers.py`) — a provider chain
+**Pluggable news providers** (`app/news_providers.py`) - a provider chain
 resolved from `NEWS_PROVIDER`:
 
 | `NEWS_PROVIDER` | Chain | Notes |
@@ -426,14 +426,14 @@ resolved from `NEWS_PROVIDER`:
 The first provider that returns results wins; a missing paid key is dropped so
 the chain always falls through to a working free tier. The provider that served
 is returned as `result.provider` and the live stage names which provider is
-being queried — the frontend shows `via <provider>` and "…falling back to…".
+being queried - the frontend shows `via <provider>` and "…falling back to…".
 Add a provider by subclassing `NewsProvider` and registering it in `build_chain()`.
 
-**Horizontally-scalable job store** — `app/jobs.py` uses an in-process memory
+**Horizontally-scalable job store** - `app/jobs.py` uses an in-process memory
 backend by default, or **Redis** when `REDIS_URL` is set (and `redis` is
 installed), so any instance behind a load balancer can serve the poll. Same
 `submit()/get()` surface either way; `GET /v1/settings` reports the active
-`job_store` and `news_provider`. (Execution stays on the submitting node — for
+`job_store` and `news_provider`. (Execution stays on the submitting node - for
 fully distributed execution run an RQ/Celery worker behind the same interface.)
 
 **Other modules:** PEP uses `ai.classify_pep`; Regulatory carries the 87+ domain
@@ -443,10 +443,10 @@ Run the daily worker with `KILALA_LIVE_INGESTION=1`, a one-off pull with
 `python3 -m app.ingestion.bootstrap`, and a live link audit with
 `python3 -m app.ingestion.audit_links`.
 
-**Good-Guy whitelist** — an analyst can permanently suppress future alerts for a
+**Good-Guy whitelist** - an analyst can permanently suppress future alerts for a
 cleared subject (all lists, or a specific entity). Suppressed matches are
 filtered in `services.run_screening` and the suppressed count is surfaced on the
-result — nothing is silently hidden from the record.
+result - nothing is silently hidden from the record.
 
 ### What is production-grade vs. reference-stubbed
 

@@ -23,9 +23,7 @@ router = APIRouter(prefix="/v1/screen", tags=["screening"])
 
 
 def _throttle_screen(user: dict) -> None:
-    # Keyed per-account (not per-IP): a valid session must not be able to spam screenings
-    # to exhaust the AI engine's quota or hammer the matching pool, same rationale as the
-    # login throttle in auth.py.
+    # Keyed per-account (not per-IP): a valid session must not be able to spam screenings to exhaust the AI engine's quota or hammer the matching pool, same rationale as the login throttle in auth.py.
     try:
         ratelimit.check("screen:acct", user["email"],
                         config.SCREEN_RATE_LIMIT_PER_ACCOUNT, config.SCREEN_RATE_LIMIT_WINDOW)
@@ -167,7 +165,7 @@ def get_case(case_id: str, user: dict = Depends(require_active)):
     case["recommendation"] = recommendation_for(case.get("risk_level") or "CLEAR",
                                                 bool(case.get("escalate")))
     case.pop("subject_data", None)  # do not expose the encrypted PII snapshot
-    case.pop("system_id", None)  # internal id — never surfaced to the UI
+    case.pop("system_id", None)  # internal id - never surfaced to the UI
     return case
 
 
@@ -176,9 +174,7 @@ def list_cases(
     limit: int = Query(50, le=200), offset: int = 0, q: str | None = None,
     user: dict = Depends(require_active),
 ):
-    # q searches manual CASE ID, REFERENCE and SUBJECT in one pass — always locked to the
-    # caller's own tenant (see db.search_screenings) so a shared query string across two
-    # companies can never surface the other company's rows.
+    # q searches manual CASE ID, REFERENCE and SUBJECT in one pass - always locked to the caller's own tenant (see db.search_screenings) so a shared query string across two companies can never surface the other company's rows.
     if q:
         rows = db.search_screenings(
             company_id=user["company_id"], query=q, limit=limit, offset=offset
@@ -187,7 +183,7 @@ def list_cases(
         rows = db.list_screenings(limit=limit, offset=offset, company_id=user["company_id"])
     for r in rows:
         r.pop("subject_data", None)
-        r.pop("system_id", None)  # internal id — never surfaced to the UI
+        r.pop("system_id", None)  # internal id - never surfaced to the UI
     return {"items": rows, "count": len(rows)}
 
 
@@ -202,7 +198,7 @@ def change_status(case_id: str, body: StatusIn, user: dict = Depends(require_act
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
     require_tenant_access(user, case.get("company_id"))
-    # §4: a closed status is rejected — never silently corrected — while any hit remains unadjudicated.
+    # §4: a closed status is rejected - never silently corrected - while any hit remains unadjudicated.
     if body.status in db.CLOSED_STATUSES and (case.get("hit_count") or 0) > 0:
         resolution = db.screening_resolution(case_id)
         if resolution["open_matches"] > 0:

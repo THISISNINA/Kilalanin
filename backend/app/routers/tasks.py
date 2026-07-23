@@ -7,7 +7,7 @@ poll here until `status` is terminal.
 
 Tenant isolation: a task's payload carries screening results, so polling is
 scoped to the submitting company. Another tenant's task_id is indistinguishable
-from a nonexistent one (404 either way) — the status code can't be used to probe
+from a nonexistent one (404 either way) - the status code can't be used to probe
 which task ids are real.
 """
 

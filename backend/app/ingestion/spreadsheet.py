@@ -75,7 +75,7 @@ def _rows_from_csv(data: bytes) -> Iterator[list[str]]:
 
 def _rows_from_xlsx(data: bytes) -> Iterator[list[str]]:
     import openpyxl
-    # read_only + values_only streams the sheet's XML rather than building a cell object graph — the difference between ~10MB and hundreds of MB of RAM on a large roster.
+    # read_only + values_only streams the sheet's XML rather than building a cell object graph - the difference between ~10MB and hundreds of MB of RAM on a large roster.
     wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
         ws = wb.active
@@ -128,7 +128,7 @@ def parse_upload(filename: str, data: bytes, max_rows: int | None = None) -> dic
     for i, raw in enumerate(rows, start=2):
         seen += 1
         if seen > cap:
-            # Reject outright: truncating would hand back a partial result indistinguishable from a complete one — subjects would go unscreened silently.
+            # Reject outright: truncating would hand back a partial result indistinguishable from a complete one - subjects would go unscreened silently.
             raise BatchTooLarge(cap)
         row = {header[j]: (raw[j] if j < len(raw) else "") for j in range(len(header)) if header[j]}
         etype_raw = (row.get("entity_type") or "").strip().lower()

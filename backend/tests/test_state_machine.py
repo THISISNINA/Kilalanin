@@ -80,7 +80,7 @@ def close_hit(case_id, entity_id, disposition="FALSE_POSITIVE"):
 
 db.init_db()
 
-print("\n[1] CASE001 regression — partial adjudication must NOT close the case")
+print("\n[1] CASE001 regression - partial adjudication must NOT close the case")
 make_case("CASE001", 9)
 resp = None
 for i in range(1, 8):                       # close 7 of 9 hits
@@ -142,7 +142,7 @@ check("premature closure reopened => To Be Reviewed",
 check("legitimately bulk-closed case untouched",
       db.get_screening("CASE-OK")["status"] == "Cleared")
 
-print("\n[7] Supersession — a case-level close is bulk only when it is the LATEST closing action")
+print("\n[7] Supersession - a case-level close is bulk only when it is the LATEST closing action")
 # CASE-000018 artifact: an accidental case-level FP recorded first must not close the case while later hit-level closes leave matches uncovered
 make_case("CASE-SUP", 4)
 set_disposition(

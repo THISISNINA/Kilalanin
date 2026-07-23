@@ -1,4 +1,4 @@
-// Stores no screening data or matching logic — only sends the analyst's inputs to the backend and renders whatever it returns.
+// Stores no screening data or matching logic - only sends the analyst's inputs to the backend and renders whatever it returns.
 (function (global) {
   "use strict";
 
@@ -41,7 +41,7 @@
     }
   }
 
-  // `detail` may be a plain string, a structured object (batch guardrails return {error, message, limit_rows}), or a 422 validation array — without this it renders to the analyst as "[object Object]".
+  // `detail` may be a plain string, a structured object (batch guardrails return {error, message, limit_rows}), or a 422 validation array - without this it renders to the analyst as "[object Object]".
   function errorMessage(data, status) {
     const d = data && data.detail;
     if (typeof d === "string") return d;

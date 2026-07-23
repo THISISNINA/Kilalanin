@@ -72,7 +72,7 @@ for _bucket in BUCKETS:
 @router.get("/tiers", summary="10-tier taxonomy inventory + live entity counts")
 def tiers(user: dict = Depends(require_active)):
     """Return the full 10-tier taxonomy with the live count of ingested entities
-    per tier and per source_list_code — the map behind the commercial routes."""
+    per tier and per source_list_code - the map behind the commercial routes."""
     inv = db.tier_inventory()
     by_tier: dict[int, dict] = {
         t: {"tier": t, "name": name, "entities": 0, "codes": []}

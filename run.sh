@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dev: ./run.sh (or ./run.sh dev) — boots API + static UI. Deploy: ./run.sh deploy — SnapDeploy prep.
+# Dev: ./run.sh (or ./run.sh dev) - boots API + static UI. Deploy: ./run.sh deploy - SnapDeploy prep.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,12 +26,12 @@ MODE="${1:-dev}"
 [[ -d "$BACKEND"  ]] || { err "Backend not found at $BACKEND";   exit 1; }
 [[ -d "$FRONTEND" ]] || { err "Frontend not found at $FRONTEND"; exit 1; }
 
-# FastAPI serves the API and the bundled static UI on one origin (:8000) — Ctrl+C-clean.
+# FastAPI serves the API and the bundled static UI on one origin (:8000) - Ctrl+C-clean.
 run_dev() {
   banner "Kilalanin · development mode"
 
   if [[ ! -d "$VENV" ]]; then
-    info "No .venv found — creating one…"
+    info "No .venv found - creating one…"
     python3 -m venv "$VENV" || { err "Failed to create virtual environment"; exit 1; }
   fi
   # shellcheck disable=SC1091
@@ -59,7 +59,7 @@ run_dev() {
   if [[ "$KILALA_LIVE_INGESTION" == "1" ]]; then
     ok "Live ingestion enabled (daily refresh; KILALA_LIVE_INGESTION=0 to disable)"
   else
-    warn "Live ingestion disabled — watchlists served from local seed/cache only"
+    warn "Live ingestion disabled - watchlists served from local seed/cache only"
   fi
 
   # 'exec' inside the subshell makes $! the server itself, not the wrapper
@@ -72,7 +72,7 @@ run_dev() {
     info "Shutting down…"
     kill "$API_PID" 2>/dev/null || true
     wait "$API_PID" 2>/dev/null || true
-    ok "Server stopped — no phantom ports left open."
+    ok "Server stopped - no phantom ports left open."
     exit 0
   }
   trap cleanup INT TERM
@@ -99,7 +99,7 @@ run_deploy() {
   else
     info "Generating production Dockerfile (single container: API + UI)…"
     cat > "$DOCKERFILE" <<'DOCKERFILE_EOF'
-# Kilalanin — production image (single container: FastAPI API + bundled UI)
+# Kilalanin - production image (single container: FastAPI API + bundled UI)
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app/backend
@@ -135,17 +135,17 @@ DOCKERIGNORE_EOF
   fi
 
   banner "Frontend"
-  ok "The backend bundles & serves the UI on one origin — no API URL edit, no CORS."
+  ok "The backend bundles & serves the UI on one origin - no API URL edit, no CORS."
   printf '   %s\n' "${DIM}(To host the UI separately: set window.KILALA_API_BASE + KILALA_CORS_ORIGINS.)${RST}"
 
   banner "⚠  Set these as SnapDeploy environment variables"
   warn "KILALA_JWT_SECRET   strong random secret (else tokens are forgeable)"
   warn "KILALA_DATA_KEY     base64 32-byte AES key (else PII uses a dev key)"
   printf '   %s\n' "${DIM}gen: python3 -c 'import os,base64;print(base64.b64encode(os.urandom(32)).decode())'${RST}"
-  warn "ANTHROPIC_API_KEY   optional — live Claude narratives / classification"
-  warn "KILALA_BOOTSTRAP=1  optional — pull real watchlist data on first boot"
-  warn "REDIS_URL           optional — shared job store across instances"
-  warn "KILALA_DEMO_MODE=1  optional — public demo: signups off, shared login,"
+  warn "ANTHROPIC_API_KEY   optional - live Claude narratives / classification"
+  warn "KILALA_BOOTSTRAP=1  optional - pull real watchlist data on first boot"
+  warn "REDIS_URL           optional - shared job store across instances"
+  warn "KILALA_DEMO_MODE=1  optional - public demo: signups off, shared login,"
   printf '   %s\n' "${DIM}isolated per-visitor in-memory workspaces (3 screenings each).${RST}"
   printf '   %s\n' "${DIM}Requires DEMO_EMAIL + DEMO_PASSWORD env vars (never committed);${RST}"
   printf '   %s\n' "${DIM}demo mode needs a single uvicorn worker (the image default).${RST}"
@@ -183,7 +183,7 @@ DOCKERIGNORE_EOF
     ok "snapdeploy CLI detected. Ship it with:"
     printf '   %s\n' "${BOLD}snapdeploy deploy${RST}"
   else
-    warn "No SnapDeploy remote or CLI found — link one, then deploy:"
+    warn "No SnapDeploy remote or CLI found - link one, then deploy:"
     printf '   %s\n' "${DIM}#A${RST} git remote add snapdeploy <git-url> && ${BOLD}git push snapdeploy main${RST}"
     printf '   %s\n' "${DIM}#B${RST} ${BOLD}snapdeploy deploy${RST}"
   fi

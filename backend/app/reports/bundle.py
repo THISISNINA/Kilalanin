@@ -15,8 +15,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from .brand import BRAND_BLUE, brand_logo
 
-# Institutional finance palette: white page, ultra-light-grey panels, deep navy text,
-# a single corporate blue accent — no cream/ink/slate, no gradients or neon accents.
+# Institutional finance palette: white page, ultra-light-grey panels, deep navy text, a single corporate blue accent - no cream/ink/slate, no gradients or neon accents.
 WHITE = colors.HexColor("#FFFFFF")
 CARD = colors.HexColor("#FFFFFF")
 INK = colors.HexColor("#0A1128")
@@ -42,7 +41,7 @@ _DISPOSITION_LABEL = {
 
 def _resolution_lookup(case: dict):
     """Map a match's entity_id to its latest disposition, falling back to the
-    latest case-level (bulk) disposition — display-only; does not affect §4 status."""
+    latest case-level (bulk) disposition - display-only; does not affect §4 status."""
     disps = case.get("dispositions") or []
     by_entity: dict[str, dict] = {}
     bulk = None
@@ -96,11 +95,11 @@ def _letterhead(styles, case: dict, doc_kind: str, accent):
     title_cell = [
         Paragraph("<b>KILALANIN</b> <font size=9 color='#8890a0'>COMPLIANCE SUITE</font>", styles["Brand"]),
         Paragraph(doc_kind, styles["Cap"]),
-        Paragraph("<b>CONFIDENTIAL</b> — authorised compliance use only",
+        Paragraph("<b>CONFIDENTIAL</b> - authorised compliance use only",
                   ParagraphStyle("conf", parent=styles["Cap"], textColor=colors.HexColor("#C82333"))),
     ]
     ref = Paragraph(
-        f"<b>{html.escape(str(case.get('client_case_id') or '—'))}</b><br/>"
+        f"<b>{html.escape(str(case.get('client_case_id') or '-'))}</b><br/>"
         f"<font size=7 color='#8890a0'>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}</font>",
         ParagraphStyle("ref", parent=styles["Normal"], fontSize=11, alignment=2, textColor=INK))
     head = Table([[logo, title_cell, ref]], colWidths=[17 * mm, 106 * mm, 55 * mm])
@@ -188,7 +187,7 @@ def _render(story, buf, doc, title):
 
 
 def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
-    buf, doc = _doc(f"Kilalanin Screening — {case.get('client_case_id') or case.get('subject_name')}")
+    buf, doc = _doc(f"Kilalanin Screening - {case.get('client_case_id') or case.get('subject_name')}")
     level = case["risk_level"]
     story = [_letterhead(styles, case, "Watchlist Screening Report", _LEVEL_COLOR.get(level, MUTED)), Spacer(1, 10)]
     mode = "Exact" if float(case.get("threshold") or 0.85) >= 0.95 else "Fuzzy"
@@ -198,8 +197,8 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
               Spacer(1, 12)]
 
     case_meta = _kv(styles, [
-        ("Case ID", case.get("client_case_id") or "—"),
-        ("Reference / Report ID", case.get("inquiry_ref") or "—"),
+        ("Case ID", case.get("client_case_id") or "-"),
+        ("Reference / Report ID", case.get("inquiry_ref") or "-"),
         ("Owner / Analyst", case["owner"]),
     ])
     subj_meta = _kv(styles, [
@@ -218,12 +217,12 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
     matches = _matches(case)
     resolution_for = _resolution_lookup(case)
     if not matches:
-        story.append(Paragraph("No watchlist candidate returned — subject is <b>Clear</b>.", styles["Body"]))
+        story.append(Paragraph("No watchlist candidate returned - subject is <b>Clear</b>.", styles["Body"]))
     else:
         data = [_th(styles, ("#", "Matched Name", "List Code", "List / Program", "Match", "Missing Markers"))]
         for i, m in enumerate(matches, 1):
             code = m.get("source_list_code") or m.get("category", "")
-            missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "—"
+            missing = ", ".join((m.get("missing_identifiers") or [])).replace("_", " ") or "-"
             data.append([
                 Paragraph(str(i), styles["Cell"]),
                 Paragraph(html.escape(m["matched_name"]), styles["CellB"]),
@@ -242,7 +241,7 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
             d = resolution_for(m.get("entity_id"))
             if d:
                 res_label = _DISPOSITION_LABEL.get(d["disposition"], d["disposition"])
-                story.append(Paragraph(f"<b>[{i}] Resolution:</b> {html.escape(res_label)} — {html.escape(d['justification'])}",
+                story.append(Paragraph(f"<b>[{i}] Resolution:</b> {html.escape(res_label)} - {html.escape(d['justification'])}",
                                        ParagraphStyle("res", parent=styles["Body"], leftIndent=4, spaceAfter=3, textColor=INK)))
     story.append(Spacer(1, 10))
 
@@ -263,7 +262,7 @@ def build_kilalanin(case: dict, audit_rows: list[dict], styles) -> bytes:
 
 
 def build_google(case: dict, google: dict, styles) -> bytes:
-    buf, doc = _doc(f"Google Search — {case.get('client_case_id') or case.get('subject_name')}")
+    buf, doc = _doc(f"Google Search - {case.get('client_case_id') or case.get('subject_name')}")
     results = (google or {}).get("results", [])
     confirmed = [r for r in results if r.get("disposition") == "TRUE_MATCH"]
     story = [_letterhead(styles, case, "Open-Source Web Search Report", ACCENT), Spacer(1, 10)]
@@ -302,7 +301,7 @@ def _result_card(styles, r: dict, adverse: bool) -> Table:
     ]
     if r.get("closed") and r.get("disposition"):
         res_label = _DISPOSITION_LABEL.get(r["disposition"], r["disposition"])
-        inner.append(Paragraph(f"<b>Resolution:</b> {html.escape(res_label)} — {html.escape(r.get('justification') or '')}",
+        inner.append(Paragraph(f"<b>Resolution:</b> {html.escape(res_label)} - {html.escape(r.get('justification') or '')}",
                                ParagraphStyle("gres", parent=styles["Cap"], textColor=INK, spaceBefore=3)))
     t = Table([[inner]], colWidths=[178 * mm])
     t.setStyle(TableStyle([
@@ -316,7 +315,7 @@ def _result_card(styles, r: dict, adverse: bool) -> Table:
 
 
 def build_ai(case: dict, dossier: dict, styles) -> bytes:
-    buf, doc = _doc(f"AI Search — {case.get('client_case_id') or case.get('subject_name')}")
+    buf, doc = _doc(f"AI Search - {case.get('client_case_id') or case.get('subject_name')}")
     dossier = dossier or {}
     engine = dossier.get("engine", "offline-fallback")
     story = [_letterhead(styles, case, "AI Intelligence Brief (local llama3.1)", ACCENT), Spacer(1, 10)]
@@ -335,7 +334,7 @@ def build_ai(case: dict, dossier: dict, styles) -> bytes:
         for f in ra:
             lvl = str(f.get("level", "LOW")).upper()
             data.append([
-                Paragraph(html.escape(str(f.get("label", "—"))), styles["CellB"]),
+                Paragraph(html.escape(str(f.get("label", "-"))), styles["CellB"]),
                 Paragraph(f"<b>{lvl}</b>", ParagraphStyle("lv", parent=styles["Cell"],
                           textColor=_RISK_COLOR.get(lvl, MUTED))),
                 Paragraph(html.escape(str(f.get("note", ""))), styles["Cell"]),
@@ -353,8 +352,8 @@ def build_ai(case: dict, dossier: dict, styles) -> bytes:
         data = [_th(styles, ("Associated Entity", "Type", "Relationship"))]
         for a in assoc:
             data.append([
-                Paragraph(html.escape(str(a.get("name", "—"))), styles["CellB"]),
-                Paragraph(html.escape(str(a.get("type", "—")).title()), styles["Cell"]),
+                Paragraph(html.escape(str(a.get("name", "-"))), styles["CellB"]),
+                Paragraph(html.escape(str(a.get("type", "-")).title()), styles["Cell"]),
                 Paragraph(html.escape(str(a.get("relationship", ""))), styles["Cell"]),
             ])
         t = Table(data, colWidths=[58 * mm, 32 * mm, 88 * mm], repeatRows=1)
@@ -368,7 +367,7 @@ def build_ai(case: dict, dossier: dict, styles) -> bytes:
 
 
 def build_summary(case: dict, google: dict, dossier: dict, styles) -> bytes:
-    buf, doc = _doc(f"Summarization — {case.get('client_case_id') or case.get('subject_name')}")
+    buf, doc = _doc(f"Summarization - {case.get('client_case_id') or case.get('subject_name')}")
     level = case["risk_level"]
     results = (google or {}).get("results", [])
     confirmed = [r for r in results if r.get("disposition") == "TRUE_MATCH"]
@@ -382,8 +381,8 @@ def build_summary(case: dict, google: dict, dossier: dict, styles) -> bytes:
     story.append(_kv(styles, [
         ("Subject Name", case["subject_name"]),
         ("Subject Type", str(case["subject_type"]).title()),
-        ("Case ID", case.get("client_case_id") or "—"),
-        ("Reference / Report ID", case.get("inquiry_ref") or "—"),
+        ("Case ID", case.get("client_case_id") or "-"),
+        ("Reference / Report ID", case.get("inquiry_ref") or "-"),
         ("Owner / Analyst", case["owner"]),
     ], col=(44 * mm, 130 * mm)))
     story.append(Spacer(1, 12))

@@ -273,7 +273,7 @@ function toApiPayload(form) {
       year: form.dateOfBirth.year || null,
     },
     birth_country: form.birthCountry || null,
-    // Sending [] (not the analyst's selected tags) tells the backend to screen every enabled module — the compliant default.
+    // Sending [] (not the analyst's selected tags) tells the backend to screen every enabled module - the compliant default.
     watchlist_sources: [],
     // Slider is 0-100%; API expects a 0.60-0.95 float and clamps out-of-range.
     match_threshold: Number(form.matchThreshold) / 100,
@@ -335,7 +335,7 @@ function renderResults(result) {
         m.missing_identifiers && m.missing_identifiers.length
           ? `<div class="kres-missing">Missing identifiers: ${escapeHtml(
               m.missing_identifiers.join(", ").replace(/_/g, " ")
-            )} — homonym risk, request before adjudicating.</div>`
+            )} - homonym risk, request before adjudicating.</div>`
           : "";
       return `
         <div class="kres-hit">

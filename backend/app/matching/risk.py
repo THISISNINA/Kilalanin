@@ -1,4 +1,4 @@
-# Composite risk-scoring engine: matches -> risk level (HIGH/MEDIUM/LOW/CLEAR) + 0..100 score. CRITICAL is deprecated (CLAUDE.md §3) — normalize_level() maps any stored CRITICAL to HIGH. Never auto-clears/blocks; only a recommendation + escalation flag.
+# Composite risk-scoring engine: matches -> risk level (HIGH/MEDIUM/LOW/CLEAR) + 0..100 score. CRITICAL is deprecated (CLAUDE.md §3) - normalize_level() maps any stored CRITICAL to HIGH. Never auto-clears/blocks; only a recommendation + escalation flag.
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def normalize_thresholds(thresholds: dict[str, int] | None) -> dict[str, int] | 
 STRONG_IDENTIFIERS = ("date_of_birth", "passport_no", "national_id")
 WEAK_IDENTIFIERS = ("nationality", "country_residence", "birth_country")
 
-# Override matrix: a near-perfect hit on a high-priority list must never be diluted below its floor by missing identifiers — a designated state actor is a prohibited-party problem, not a homonym problem.
+# Override matrix: a near-perfect hit on a high-priority list must never be diluted below its floor by missing identifiers - a designated state actor is a prohibited-party problem, not a homonym problem.
 OVERRIDE_MIN_SCORE = 0.95          # name-match score that arms the override
 HIGH_PRIORITY_TIERS = (1, 3)       # Global Sanctions, Terrorism Lists
 HIGH_PRIORITY_LIST_CODES = {
@@ -65,7 +65,7 @@ def _is_high_priority_list(match: MatchResult) -> bool:
         return True
     if (match.source_list_code or "").upper() in HIGH_PRIORITY_LIST_CODES:
         return True
-    # legacy rows ingested before the taxonomy backfill carry no tier/code — classify their source string on the fly
+    # legacy rows ingested before the taxonomy backfill carry no tier/code - classify their source string on the fly
     if match.source_list_tier is None and not match.source_list_code:
         from ..taxonomy import classify_source
         tier, code = classify_source(match.source, match.category, match.program)
@@ -186,12 +186,12 @@ def assess(
         rationale += (
             f" Override matrix applied: {trigger.score:.0%} name match against the "
             f"high-priority list {trigger.source}"
-            f"{f' ({trigger.source_list_code})' if trigger.source_list_code else ''} — "
+            f"{f' ({trigger.source_list_code})' if trigger.source_list_code else ''} - "
             f"risk floored at {level}; missing secondary identifiers do not dilute a "
             "designated-list match."
         )
     elif any_missing_strong:
-        rationale += " Key identifiers (DOB / passport) are missing — homonym risk cannot be excluded."
+        rationale += " Key identifiers (DOB / passport) are missing - homonym risk cannot be excluded."
 
     recommendation = _recommendation(level, escalate)
 
@@ -223,6 +223,6 @@ def _recommendation(level: str, escalate: bool) -> str:
         return ("Corroborate identity with supporting documents before proceeding; "
                 "apply enhanced due diligence if the match is not discounted.")
     if level == "LOW":
-        base = "Low-confidence hit — document a discount rationale before proceeding."
+        base = "Low-confidence hit - document a discount rationale before proceeding."
         return base + (" Escalation flagged due to missing identifiers." if escalate else "")
     return "No action beyond standard record-keeping."

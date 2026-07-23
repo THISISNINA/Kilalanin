@@ -24,16 +24,14 @@ router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
 
 def _client_ip(request: Request | None) -> str:
-    # None only when a router function is called directly (unit tests bypassing HTTP) rather
-    # than through FastAPI, which always supplies a real Request for this parameter type.
+    # None only when a router function is called directly (unit tests bypassing HTTP) rather than through FastAPI, which always supplies a real Request for this parameter type.
     if request is None or request.client is None:
         return "unknown"
     return request.client.host
 
 
 def _throttle_auth(kind: str, ip: str, email: str) -> None:
-    # Two windows per endpoint kind: a loose per-IP cap (scripted spray across many emails/demo
-    # sessions) and a tighter per-account cap (credential stuffing / signup spam against one target).
+    # Two windows per endpoint kind: a loose per-IP cap (scripted spray across many emails/demo sessions) and a tighter per-account cap (credential stuffing / signup spam against one target).
     try:
         ratelimit.check(f"{kind}:ip", ip, config.LOGIN_RATE_LIMIT_PER_IP, config.LOGIN_RATE_LIMIT_PER_IP_WINDOW)
         ratelimit.check(f"{kind}:acct", f"{ip}:{email.lower()}",
@@ -101,7 +99,7 @@ def _is_demo_login(email: str, password: str) -> bool:
     """True when demo mode is live and these are the advertised credentials.
 
     The credentials come exclusively from the environment (DEMO_EMAIL /
-    DEMO_PASSWORD) — nothing is hardcoded, and with either unset the demo login
+    DEMO_PASSWORD) - nothing is hardcoded, and with either unset the demo login
     simply does not exist. Constant-time compare on the secret."""
     if not (config.DEMO_MODE and config.DEMO_EMAIL and config.DEMO_PASSWORD):
         return False
@@ -124,9 +122,9 @@ def _is_unlimited_demo_login(email: str, password: str) -> bool:
 def _demo_session(ip: str, unlimited: bool = False) -> TokenOut:
     """Provision an isolated in-memory workspace for this visitor and bind the
     token to it. Concurrent logins to the shared demo account each get their
-    own workspace — nobody sees or wipes anyone else's work (see demo.py).
+    own workspace - nobody sees or wipes anyone else's work (see demo.py).
     `ip` bounds how many fresh workspaces one visitor can mint per hour, so
-    logging out and back in can't hand out unlimited screenings — skipped
+    logging out and back in can't hand out unlimited screenings - skipped
     entirely when `unlimited` is set, since that session has no cap to protect."""
     sess = demo.create_session(ip, unlimited=unlimited)
     extra = {"demo": sess["sid"]}
@@ -148,7 +146,7 @@ def _demo_session(ip: str, unlimited: bool = False) -> TokenOut:
 @router.get("/demo")
 def demo_info():
     """Public: is this deployment in demo mode, and if so which credentials to
-    show on the login page. Values are served from the environment at runtime —
+    show on the login page. Values are served from the environment at runtime -
     the repository itself contains no credentials."""
     if not (config.DEMO_MODE and config.DEMO_EMAIL and config.DEMO_PASSWORD):
         return {"demo_mode": False}
@@ -222,8 +220,8 @@ def login(body: LoginIn, request: Request = None):
 @router.post("/logout")
 def logout(authorization: str | None = Header(default=None)):
     """Destroy server-side session state. For a demo session this discards the
-    visitor's entire in-memory workspace, so the next login on this browser —
-    or any other — starts from pristine default seeds. For regular accounts
+    visitor's entire in-memory workspace, so the next login on this browser -
+    or any other - starts from pristine default seeds. For regular accounts
     sessions are stateless tokens, so there is nothing to destroy server-side;
     the client drops its stored token either way."""
     if authorization and authorization.lower().startswith("bearer "):
@@ -239,8 +237,7 @@ def activate(body: ActivateIn, request: Request = None):
     """Complete an invited Company Admin account via the one-time activation token
     the System Admin issued at provisioning time. Sets the password, consumes the
     token, and returns a live session."""
-    # No email is known pre-lookup, so the account-scoped window keys on the token
-    # itself — this is what stops the token from being brute-forced.
+    # No email is known pre-lookup, so the account-scoped window keys on the token itself - this is what stops the token from being brute-forced.
     _throttle_auth("activate", _client_ip(request), body.token.strip())
     user = db.get_user_by_activation_token(body.token.strip())
     if not user:
@@ -256,10 +253,10 @@ def activate(body: ActivateIn, request: Request = None):
 
 @router.get("/me", response_model=TokenOut)
 def me(user: dict = Depends(current_user)):
-    """Live session refresh — reflects the DB so a freshly-approved analyst is
+    """Live session refresh - reflects the DB so a freshly-approved analyst is
     upgraded from 'pending' to 'active' (and gets a new token) without re-login."""
     if user.get("demo_sid"):
-        # Reissue WITH the demo claim(s) — without it the client would detach from its workspace and hit the real database.
+        # Reissue WITH the demo claim(s) - without it the client would detach from its workspace and hit the real database.
         extra = {"demo": user["demo_sid"]}
         if user.get("demo_unlimited"):
             extra["demo_unlimited"] = True

@@ -1,5 +1,5 @@
 -- ============================================================================
--- Kilalanin screening backend — database schema
+-- Kilalanin screening backend - database schema
 -- ----------------------------------------------------------------------------
 -- Written for SQLite (zero-config demo) but portable to PostgreSQL: replace
 -- INTEGER PRIMARY KEY AUTOINCREMENT with BIGSERIAL/IDENTITY, and TEXT
@@ -7,7 +7,7 @@
 -- (US BSA/AML, EU AMLD 4/5/6, UK MLR, FATF, AU AML/CTF, NZ AML/CFT).
 --
 -- PII identifier columns (passport_no, national_id, date_of_birth) are stored
--- via the AES-256-GCM field encryption in app/crypto.py — see enc: prefix.
+-- via the AES-256-GCM field encryption in app/crypto.py - see enc: prefix.
 -- ============================================================================
 
 -- Company tenants -------------------------------------------------------------
@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS idx_companies_code ON companies(code);
 -- Reserved sentinel tenant for platform Super Admins ---------------------------
 -- Super Admins are NOT tenant-less: they belong to a reserved company (id
 -- 'SYSTEM_0000_GLOBAL_ADMIN') so that users.company_id is NEVER NULL and tenant
--- filters are always plain equality — no NULL three-valued logic, no "unowned"
+-- filters are always plain equality - no NULL three-valued logic, no "unowned"
 -- rows to leak. See config.SYSTEM_TENANT_ID.
 --
 -- The row exists only to satisfy the users.company_id -> companies(id) foreign
@@ -37,13 +37,13 @@ CREATE INDEX IF NOT EXISTS idx_companies_code ON companies(code);
 --
 -- NOTE: the row is seeded from db._ensure_system_tenant(), NOT here. This file is
 -- executescript'd at the very start of init_db(), before the additive column
--- migrations run — on a pre-tenancy database `companies` still lacks `status` at
+-- migrations run - on a pre-tenancy database `companies` still lacks `status` at
 -- that point, so an INSERT naming that column would abort startup.
 
 -- Tenant onboarding requests -------------------------------------------------
 -- A prospective business submits "Request Company Access" from the public page;
 -- a System (Super) Admin reviews the queue and provisions the tenant + its first
--- Company Admin. No screening data is involved — this is pure platform metadata.
+-- Company Admin. No screening data is involved - this is pure platform metadata.
 CREATE TABLE IF NOT EXISTS tenant_requests (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     requested_name TEXT    NOT NULL,             -- prospective company name
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT    NOT NULL,          -- scrypt(salt, password)
     role          TEXT    NOT NULL DEFAULT 'analyst',  -- analyst | mlro | admin | system_admin
     -- 1 = platform Super Admin. Such a user is bound to the reserved sentinel
-    -- tenant 'SYSTEM_0000_GLOBAL_ADMIN' (never NULL) — see config.SYSTEM_TENANT_ID.
+    -- tenant 'SYSTEM_0000_GLOBAL_ADMIN' (never NULL) - see config.SYSTEM_TENANT_ID.
     is_system_admin INTEGER NOT NULL DEFAULT 0,
     activation_token TEXT,                    -- one-time token for invited Company Admins to set a password
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS counters (
 CREATE TABLE IF NOT EXISTS screenings (
     id            TEXT    PRIMARY KEY,          -- CASE-000841: internal cross-tenant key (FK target for matches/dispositions/audit); never shown to users
     company_id    TEXT,                         -- tenant isolation (FK-style; backfilled from owner)
-    system_id     TEXT,                         -- SYSTEM-000001: per-tenant sequential internal id (db.next_system_id); NOT surfaced in the UI, search, or reports — kept only so no cross-tenant PK collision is possible
+    system_id     TEXT,                         -- SYSTEM-000001: per-tenant sequential internal id (db.next_system_id); NOT surfaced in the UI, search, or reports - kept only so no cross-tenant PK collision is possible
     client_case_id TEXT,                        -- analyst-entered custom Case ID (mandatory in UI)
     inquiry_ref   TEXT,                         -- analyst-entered Reference / Report ID
     batch_id      TEXT,
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS dispositions (
 );
 CREATE INDEX IF NOT EXISTS idx_dispositions_screening ON dispositions(screening_id);
 
--- Analyst dispositions on Google/open-source search results (advisory only —
+-- Analyst dispositions on Google/open-source search results (advisory only -
 -- kept separate from `dispositions` so closing a Google result never feeds
 -- into the §4 hit-adjudication state machine / case status derivation).
 CREATE TABLE IF NOT EXISTS google_dispositions (
@@ -312,7 +312,7 @@ CREATE TABLE IF NOT EXISTS cache_invalidations (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     channel    TEXT NOT NULL,                          -- logical cache, e.g. 'tenant_status'
     key        TEXT NOT NULL,                          -- entry to drop, e.g. a company_id
-    origin     TEXT NOT NULL,                          -- publishing pid — observability only
+    origin     TEXT NOT NULL,                          -- publishing pid - observability only
     created_at TEXT NOT NULL DEFAULT (datetime('now')) -- reaper input; NOT the read cursor
 );
 -- The reaper's predicate. Readers seek by `id`, which is the rowid and needs no

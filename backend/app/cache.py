@@ -79,7 +79,7 @@ register_invalidation_handlers()
 
 
 def tenant_status(company_id: str, loader: Callable[[str], str | None]) -> str | None:
-    # loader is injected (not imported) so this module stays free of db.py, which imports cache — avoids a circular import
+    # loader is injected (not imported) so this module stays free of db.py, which imports cache - avoids a circular import
     cached = _tenant_status.get(company_id)
     if cached is not None:
         return cached

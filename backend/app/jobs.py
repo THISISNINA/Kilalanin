@@ -1,4 +1,4 @@
-# Background task queue: submit a function, get a task_id, poll for progress — JOB_WORKERS/JOB_QUEUE_MAX/AI_MAX_CONCURRENCY bound it so one tenant's batch can't starve another's interactive screen.
+# Background task queue: submit a function, get a task_id, poll for progress - JOB_WORKERS/JOB_QUEUE_MAX/AI_MAX_CONCURRENCY bound it so one tenant's batch can't starve another's interactive screen.
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def _make_backend():
             client.ping()
             return _RedisBackend(client)
         except Exception as exc:  # noqa: BLE001
-            log.warning("REDIS_URL set but Redis unavailable (%s) — using memory job store", exc)
+            log.warning("REDIS_URL set but Redis unavailable (%s) - using memory job store", exc)
     return _MemoryBackend()
 
 
@@ -111,7 +111,7 @@ def _finish(job_id: str, **fields) -> None:
 
 def submit(fn: Callable[..., Any], *args, company_id: str, actor: str,
            kind: str = "task", **kwargs) -> str:
-    # company_id/actor are required so get_for_tenant() can scope polling — a task's result holds screening data
+    # company_id/actor are required so get_for_tenant() can scope polling - a task's result holds screening data
     global _inflight
     with _inflight_lock:
         if _inflight >= config.JOB_QUEUE_MAX:
@@ -159,7 +159,7 @@ def submit(fn: Callable[..., Any], *args, company_id: str, actor: str,
     try:
         _POOL.submit(_run)
     except Exception:
-        # pool rejected the work (e.g. interpreter shutting down) — don't leak the backlog slot just reserved
+        # pool rejected the work (e.g. interpreter shutting down) - don't leak the backlog slot just reserved
         with _inflight_lock:
             _inflight = max(0, _inflight - 1)
         raise
