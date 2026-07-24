@@ -39,6 +39,31 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.5rem clamp(1.25rem, 5vw, 3rem);
+  background: var(--accent-bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.demo-banner__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-text);
+}
+.demo-banner__text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 nav {
   position: sticky;
   top: 0;
@@ -521,6 +546,8 @@ nav {
   .demo-access__row { flex-wrap: wrap; }
   .mock-table { font-size: 0.7rem; }
   .mock-table thead th, .mock-table tbody td { padding: 0.45rem 0.55rem; }
+  .demo-banner { align-items: flex-start; text-align: left; }
+  .demo-banner__dot { margin-top: 0.4rem; }
 }
 
 .fade-up {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -177,8 +178,25 @@ for r in (auth.router, admin.router, system.router, screen.router, screen_tiers.
     app.include_router(r)
 
 
+def _health_payload() -> dict:
+    return {
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+# Stateless on purpose: no DB query, no AI reachability probe, no auth - so uptime
+# monitors (UptimeRobot etc.) can ping this every few minutes for free with zero load
+# and without ever touching demo.py or minting a session. See /health/detailed for the
+# old DB/AI diagnostic snapshot.
 @app.get("/health", tags=["system"])
+@app.get("/api/v1/health", tags=["system"])
 def health():
+    return _health_payload()
+
+
+@app.get("/health/detailed", tags=["system"])
+def health_detailed():
     return {
         "status": "ok",
         "version": app.version,
