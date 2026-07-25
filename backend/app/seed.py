@@ -2,74 +2,28 @@
 
 from __future__ import annotations
 
+import gzip
+import json
+from pathlib import Path
+
 from . import db
 from .ingestion.sanctions import normalize_record
 
+SNAPSHOT_PATH = Path(__file__).resolve().parent / "seed_data" / "sanctions_snapshot.json.gz"
+
 # (source_id, category, source, primary_name, aliases, kwargs)
+# Hand-written illustrative rows for the categories that AREN'T bulk-snapshotted below (PEP,
+# ADVERSE_MEDIA, REGULATORY are normally AI-detected at screen time, not bulk-sourced). The real
+# OFAC SDN / UN Consolidated / UAE Local Terrorist List / FBI Most Wanted depth comes from
+# _load_bulk_snapshot() - a frozen copy of real, live-ingested government data (see
+# app/ingestion/export_snapshot.py) - so these few SANCTIONS/CRIMINAL rows just guarantee the
+# demo still has *something* even if the snapshot file is ever missing.
 SEED = [
-    # SANCTIONS - OFAC SDN (Specially Designated Nationals)
+    # SANCTIONS
     ("OFAC-SDN-10001", "SANCTIONS", "OFAC SDN", "Juan Dela Cruz",
      ["Juan D. Cruz", "Juan Delacruz"],
      dict(program="SDNTK", nationality="PH", listing_ref="10001",
           remarks="Designated under narcotics trafficking sanctions.")),
-    ("OFAC-SDN-10002", "SANCTIONS", "OFAC SDN", "Rafael Ortega Villanueva",
-     ["Rafael O. Villanueva", "El Rafa"],
-     dict(program="SDNTK", nationality="CO", listing_ref="10002",
-          remarks="Foreign Narcotics Kingpin Designation Act; cartel financial network.")),
-    ("OFAC-SDN-10003", "SANCTIONS", "OFAC SDN", "Mikhail Andreyevich Orlov",
-     ["Mikhail Orlov", "M.A. Orlov"],
-     dict(program="Ukraine-EO13662", nationality="RU", listing_ref="10003",
-          remarks="Designated for activities undermining Ukraine's sovereignty.")),
-    ("OFAC-SDN-10004", "SANCTIONS", "OFAC SDN", "Farid Al-Rashidi",
-     ["Fareed Al Rashidi", "F. Al-Rashidi"],
-     dict(program="SDGT", nationality="IQ", listing_ref="10004",
-          remarks="Specially Designated Global Terrorist; material support to a terrorist organization.")),
-    ("OFAC-SDN-10005", "SANCTIONS", "OFAC SDN", "Global Horizon Shipping FZE",
-     ["Global Horizon Shipping", "Horizon Shipping FZE"],
-     dict(entity_type="entity", program="IFSR", listing_ref="10005",
-          remarks="Front company used to evade Iran sanctions via ship-to-ship transfers.")),
-    ("OFAC-SDN-10006", "SANCTIONS", "OFAC SDN", "Grigori Semyonovich Volkov",
-     ["Grigoriy Volkov", "G.S. Volkov"],
-     dict(program="Executive Order 13818 (Global Magnitsky)", nationality="RU", listing_ref="10006",
-          remarks="Designated for serious human rights abuse and corruption.")),
-
-    # SANCTIONS - UN Security Council Consolidated List
-    ("UN-SC-30988", "SANCTIONS", "UN Security Council", "Sunrise Trading Corporation",
-     ["Sunrise Trading Corp", "Sunrise Trading Co Ltd"],
-     dict(entity_type="entity", program="ISIL/Al-Qaida", listing_ref="QDe.201")),
-    ("UN-SC-30989", "SANCTIONS", "UN Security Council", "Abdirahman Yusuf Sheikh",
-     ["Abdirahman Y. Sheikh", "Abdirahman Sheikh Yusuf"],
-     dict(program="ISIL/Al-Qaida", nationality="SO", listing_ref="QDi.412",
-          remarks="Listed pursuant to UNSC resolutions 1267/1989/2253 for financing acts of terrorism.")),
-    ("UN-SC-30990", "SANCTIONS", "UN Security Council", "Al-Furqan Relief Foundation",
-     ["Al-Furqan Foundation", "Furqan Relief"],
-     dict(entity_type="entity", program="ISIL/Al-Qaida", listing_ref="QDe.219",
-          remarks="Charitable front used to channel funds to a UN-designated terrorist network.")),
-    ("UN-SC-30991", "SANCTIONS", "UN Security Council", "Kwon Chol-min",
-     ["Kwon Chol Min", "K.C. Min"],
-     dict(program="DPRK (1718 Committee)", nationality="KP", listing_ref="KPi.045",
-          remarks="Listed for supporting DPRK weapons-of-mass-destruction programs.")),
-
-    # SANCTIONS - UAE Local Terrorist List (Federal Law No. 7 of 2014)
-    ("UAE-LTL-40001", "SANCTIONS", "UAE Local Terrorist List", "Yousef Hassan Ahmad Al Mulla",
-     ["Yousef H. Al Mulla", "Yousif Hassan Ahmad Al Mulla"],
-     dict(program="UAE Cabinet Resolution - Terrorism Financing", nationality="AE", listing_ref="UAE-LTL-40001",
-          remarks="Designated on the UAE Local Terrorist List for financing terrorism.")),
-    ("UAE-LTL-40002", "SANCTIONS", "UAE Local Terrorist List", "Rashid Obaid Al Marzooqi",
-     ["Rashid O. Al Marzooqi"],
-     dict(program="UAE Cabinet Resolution - Terrorism Financing", nationality="AE", listing_ref="UAE-LTL-40002",
-          remarks="Designated for providing material support to a proscribed organization.")),
-    ("UAE-LTL-40003", "SANCTIONS", "UAE Local Terrorist List", "Al Noor Charitable Trust",
-     ["Al Noor Trust", "Al-Noor Charitable Foundation"],
-     dict(entity_type="entity", program="UAE Cabinet Resolution - Terrorism Financing",
-          listing_ref="UAE-LTL-40003",
-          remarks="Charitable-front entity designated for terrorism-financing activity.")),
-    ("UAE-LTL-40004", "SANCTIONS", "UAE Local Terrorist List", "Saeed Khalfan Al Shamsi",
-     ["Saeed K. Al Shamsi"],
-     dict(program="UAE Cabinet Resolution - Terrorism Financing", nationality="AE", listing_ref="UAE-LTL-40004",
-          remarks="Designated pursuant to UAE Federal Law No. 7 of 2014.")),
-
-    # SANCTIONS - other national lists
     ("EU-CONS-20044", "SANCTIONS", "EU Consolidated", "Viktor Ivanov",
      ["Viktor Ivanovich Ivanov", "V. Ivanov"],
      dict(program="Ukraine sovereignty", nationality="RU", listing_ref="EU2044")),
@@ -111,6 +65,28 @@ SEED = [
 ]
 
 
+def _load_bulk_snapshot() -> int:
+    """Load the frozen real-data snapshot (if bundled) via one batched transaction - safe to call
+    every boot since bulk_upsert_entities() upserts by id just like the per-row SEED loop above."""
+    if not SNAPSHOT_PATH.exists():
+        return 0
+    with gzip.open(SNAPSHOT_PATH, "rt", encoding="utf-8") as fh:
+        rows = json.load(fh)
+    records = [
+        normalize_record(
+            source_id=row["id"], category=row["category"], source_name=row["source"],
+            primary_name=row["primary_name"], aliases=row.get("aliases") or [],
+            entity_type=row.get("entity_type") or "individual",
+            program=row.get("program"), listing_ref=row.get("listing_ref"),
+            date_of_birth=row.get("date_of_birth"), nationality=row.get("nationality"),
+            passport_no=row.get("passport_no"), national_id=row.get("national_id"),
+            remarks=row.get("remarks"), source_updated_at=row.get("source_updated_at"),
+        )
+        for row in rows
+    ]
+    return db.bulk_upsert_entities(records)
+
+
 def run() -> int:
     db.init_db()
     for source_id, category, source, name, aliases, kwargs in SEED:
@@ -119,8 +95,10 @@ def run() -> int:
             primary_name=name, aliases=aliases, source_updated_at="2026-07-01", **kwargs,
         )
         db.upsert_entity(entity, names)
+    snapshot_loaded = _load_bulk_snapshot()
     counts = db.entity_count()
-    print(f"Seeded {counts['total']} entities: {counts['by_category']}")
+    print(f"Seeded {counts['total']} entities ({snapshot_loaded} from bundled snapshot): "
+          f"{counts['by_category']}")
     return counts["total"]
 
 

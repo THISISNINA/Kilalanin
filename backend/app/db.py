@@ -517,6 +517,50 @@ def upsert_entity(entity: dict, names: list[dict]) -> None:
         )
 
 
+def bulk_upsert_entities(records: list[tuple[dict, list[dict]]]) -> int:
+    """Same upsert semantics as upsert_entity(), batched into ONE transaction - used to load the
+    bundled sanctions snapshot (tens of thousands of rows) where upsert_entity's per-row
+    cursor()/commit would take minutes and blow past a platform's boot health-check window."""
+    if not records:
+        return 0
+    with cursor() as conn:
+        for entity, _ in records:
+            entity.setdefault("record_hash", None)
+            entity.setdefault("source_list_tier", None)
+            entity.setdefault("source_list_code", None)
+        conn.executemany(
+            """INSERT INTO entities
+                 (id, category, entity_type, source, primary_name, program, listing_ref,
+                  date_of_birth, nationality, passport_no, national_id, remarks,
+                  record_hash, source_updated_at, source_list_tier, source_list_code)
+               VALUES (:id,:category,:entity_type,:source,:primary_name,:program,:listing_ref,
+                       :date_of_birth,:nationality,:passport_no,:national_id,:remarks,
+                       :record_hash,:source_updated_at,:source_list_tier,:source_list_code)
+               ON CONFLICT(id) DO UPDATE SET
+                 category=excluded.category, entity_type=excluded.entity_type, source=excluded.source,
+                 primary_name=excluded.primary_name, program=excluded.program,
+                 listing_ref=excluded.listing_ref, remarks=excluded.remarks,
+                 date_of_birth=excluded.date_of_birth, nationality=excluded.nationality,
+                 passport_no=excluded.passport_no, national_id=excluded.national_id,
+                 record_hash=excluded.record_hash,
+                 source_list_tier=excluded.source_list_tier,
+                 source_list_code=excluded.source_list_code,
+                 source_updated_at=excluded.source_updated_at, ingested_at=datetime('now')""",
+            [e for e, _ in records],
+        )
+        ids = [(e["id"],) for e, _ in records]
+        conn.executemany("DELETE FROM entity_names WHERE entity_id=?", ids)
+        name_rows = [
+            (e["id"], n["name"], n["name_type"], n["normalized"])
+            for e, names in records for n in names
+        ]
+        conn.executemany(
+            "INSERT INTO entity_names (entity_id, name, name_type, normalized) VALUES (?,?,?,?)",
+            name_rows,
+        )
+    return len(records)
+
+
 def load_candidates(categories: list[str] | None,
                     tiers: list[int] | None = None) -> list[sqlite3.Row]:
     """Load entities (with their names), filtered by category and/or taxonomy tier; pass either,
